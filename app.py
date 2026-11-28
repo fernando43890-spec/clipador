@@ -1811,14 +1811,65 @@ HTML = r"""
     *, *::before, *::after { transition: none !important; }
     .progresso[data-estado="trabalhando"] span { animation: none; width: 100%; opacity: .5; }
   }
+
+  /* ---------- menu principal ---------- */
+  .topbar-inner { position: relative; }
+  .menu-toggle {
+    display: inline-flex; flex: none; flex-direction: column; justify-content: center;
+    gap: 5px; width: 46px; height: 46px; padding: 10px;
+    border: 1px solid var(--borda-forte); border-radius: 12px;
+    background: var(--surface); cursor: pointer;
+  }
+  .menu-toggle span {
+    display: block; width: 100%; height: 3px; border-radius: 5px;
+    background: var(--verde); transition: transform .2s ease, opacity .2s ease;
+  }
+  .menu-toggle[aria-expanded="true"] span:first-child { transform: translateY(8px) rotate(45deg); }
+  .menu-toggle[aria-expanded="true"] span:nth-child(2) { opacity: 0; }
+  .menu-toggle[aria-expanded="true"] span:last-child { transform: translateY(-8px) rotate(-45deg); }
+  .menu-site {
+    display: none; position: absolute; z-index: 100; top: calc(100% + 8px); right: 16px;
+    min-width: 215px; padding: 9px; background: #0c120e;
+    border: 1px solid var(--borda-forte); border-radius: 14px;
+    box-shadow: 0 14px 38px rgba(0,0,0,.55);
+  }
+  .menu-site.aberto { display: grid; gap: 4px; }
+  .menu-link {
+    display: block; width: 100%; padding: 12px 14px; border: 0; border-radius: 9px;
+    background: transparent; color: var(--texto); font: inherit; font-weight: 700;
+    text-align: left; text-decoration: none; cursor: pointer;
+  }
+  .menu-link:hover, .menu-link:focus-visible {
+    color: var(--verde); background: rgba(88,232,121,.12);
+  }
+  @media (min-width: 900px) {
+    .menu-toggle { display: none; }
+    .menu-site {
+      display: flex; position: static; align-items: center; gap: 5px;
+      min-width: 0; margin: 0 auto; padding: 0; background: transparent;
+      border: 0; box-shadow: none;
+    }
+    .menu-link { width: auto; white-space: nowrap; padding: 10px 12px; }
+  }
+
 </style>
 </head>
 <body>
-  <header class="topbar">
+  <header class="topbar" id="topo">
     <div class="topbar-inner">
       <a class="brand" href="/" aria-label="Clipador de lives, página inicial">
         <img class="brand-logo" src="/logo.jpg" width="92" height="92" alt="Clipes das Lives" decoding="async" fetchpriority="high">
       </a>
+      <button type="button" class="menu-toggle" id="menu-toggle"
+              aria-label="Abrir menu" aria-expanded="false" aria-controls="menu-site">
+        <span></span><span></span><span></span>
+      </button>
+      <nav class="menu-site" id="menu-site" aria-label="Menu principal">
+        <a href="#topo" class="menu-link">Início</a>
+        <a href="#clipador" class="menu-link">Clipar live</a>
+        <a href="#lives-titulo" class="menu-link">Lives agora</a>
+        <button type="button" class="menu-link" id="menu-feedback">Feedback</button>
+      </nav>
       <button type="button" class="btn-pix" id="abrir-pix"><i aria-hidden="true">♥</i><span>Ajude a manter o site no ar</span></button>
     </div>
   </header>
@@ -1826,7 +1877,7 @@ HTML = r"""
   <main class="wrap">
     <div class="layout">
       <div class="col col-form">
-        <section class="hero-card">
+        <section class="hero-card" id="clipador">
           <h1 class="hero-titulo">Transforme lives em clipes de 1 minuto</h1>
           <p class="hero-sub">Corte trechos marcantes de transmissões da <strong>Kick</strong> de forma fácil e rápida. Funciona com lives ao vivo e com lives antigas (melhores momentos).</p>
 
@@ -2651,6 +2702,43 @@ async function maisClipes() {
   checar();
 }
 $('btn-mais').addEventListener('click', maisClipes);
+
+// ---------- menu principal ----------
+(function () {
+  const botao = $('menu-toggle');
+  const menu = $('menu-site');
+  if (!botao || !menu) return;
+
+  function fecharMenu() {
+    menu.classList.remove('aberto');
+    botao.setAttribute('aria-expanded', 'false');
+    botao.setAttribute('aria-label', 'Abrir menu');
+  }
+
+  botao.addEventListener('click', function () {
+    const aberto = !menu.classList.contains('aberto');
+    menu.classList.toggle('aberto', aberto);
+    botao.setAttribute('aria-expanded', String(aberto));
+    botao.setAttribute('aria-label', aberto ? 'Fechar menu' : 'Abrir menu');
+  });
+
+  menu.querySelectorAll('a').forEach(function (link) {
+    link.addEventListener('click', fecharMenu);
+  });
+
+  $('menu-feedback').addEventListener('click', function () {
+    fecharMenu();
+    $('abrir-feedback').click();
+  });
+
+  document.addEventListener('click', function (evento) {
+    if (!menu.contains(evento.target) && !botao.contains(evento.target)) fecharMenu();
+  });
+
+  document.addEventListener('keydown', function (evento) {
+    if (evento.key === 'Escape') fecharMenu();
+  });
+})();
 
 trocarModo();
 })();
