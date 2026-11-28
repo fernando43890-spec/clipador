@@ -57,7 +57,7 @@ from urllib.error import HTTPError
 from urllib.parse import quote, urljoin, urlparse
 from urllib.request import HTTPRedirectHandler, Request, build_opener, urlopen
 
-from flask import Flask, Response, g, jsonify, request, send_file
+from flask import Flask, Response, g, jsonify, request, send_file, session
 
 try:
     from curl_cffi import requests as curl_requests  # passa melhor na Cloudflare
@@ -167,6 +167,15 @@ UA_NAV = ("Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 "
           "(KHTML, like Gecko) Chrome/124.0 Safari/537.36")
 
 app = Flask(__name__)
+app.secret_key = os.environ.get("CLIPADOR_SECRET_KEY") or secrets.token_hex(32)
+if not os.environ.get("CLIPADOR_SECRET_KEY"):
+    log.warning("CLIPADOR_SECRET_KEY não definida; sessões serão invalidadas quando o processo reiniciar. Configure-a no Railway.")
+app.config.update(
+    SESSION_COOKIE_HTTPONLY=True,
+    SESSION_COOKIE_SECURE=os.environ.get("CLIPADOR_COOKIE_SECURE", "1") != "0",
+    SESSION_COOKIE_SAMESITE="Lax",
+    PERMANENT_SESSION_LIFETIME=60 * 60 * 24 * 14,
+)
 app.config["MAX_CONTENT_LENGTH"] = 16 * 1024   # os pedidos são JSONs minúsculos; recusa o resto (HTTP 413)
 
 # Logo "Clipes das Lives" (JPEG 384x384) embutida em base64: o app continua sendo um arquivo único.
@@ -1894,6 +1903,8 @@ HTML = r"""
         <a href="/" class="menu-link" aria-current="page"><span class="menu-icon" aria-hidden="true">⌂</span><span>Visão geral</span></a>
         <a href="/#clipador" class="menu-link"><span class="menu-icon" aria-hidden="true">✂</span><span>Criar clipes</span></a>
         <a href="/lives" class="menu-link"><span class="menu-icon" aria-hidden="true">◉</span><span>Lives ao vivo</span></a>
+        <a href="/biblioteca" class="menu-link"><span class="menu-icon" aria-hidden="true">▣</span><span>Minha Biblioteca</span></a>
+        <a href="/conta" class="menu-link"><span class="menu-icon" aria-hidden="true">♙</span><span>Entrar / Criar conta</span></a>
         <div class="menu-separator" aria-hidden="true"></div>
         <div class="menu-caption">Comunidade</div>
         <button type="button" class="menu-link menu-feedback" id="menu-feedback"><span class="menu-icon" aria-hidden="true">✉</span><span>Enviar feedback</span></button>
@@ -5090,7 +5101,204 @@ def _consultar_canal(c):
     return item
 
 
+# ============================== AUTENTICAÇÃO SUPABASE ==============================
+# A chave publicável é usada somente no servidor para chamar o endpoint Auth.
+# Tokens de sessão ficam em memória no servidor; o navegador recebe apenas um ID de sessão assinado.
+SUPABASE_URL = os.environ.get("SUPABASE_URL", "").strip().rstrip("/")
+SUPABASE_PUBLISHABLE_KEY = os.environ.get("SUPABASE_PUBLISHABLE_KEY", "").strip()
+_AUTH_SESSOES = {}
+_AUTH_LOCK = threading.Lock()
+
+
+def _supabase_auth(caminho, dados=None, query=""):
+    if not SUPABASE_URL or not SUPABASE_PUBLISHABLE_KEY:
+        raise RuntimeError("O Supabase ainda não foi configurado no Railway. Configure SUPABASE_URL e SUPABASE_PUBLISHABLE_KEY.")
+    url = SUPABASE_URL + "/auth/v1/" + caminho + ("?" + query if query else "")
+    corpo = json.dumps(dados or {}).encode("utf-8")
+    req = Request(url, data=corpo, headers={
+        "apikey": SUPABASE_PUBLISHABLE_KEY,
+        "Authorization": "Bearer " + SUPABASE_PUBLISHABLE_KEY,
+        "Content-Type": "application/json",
+        "Accept": "application/json",
+    }, method="POST")
+    try:
+        with urlopen(req, timeout=20) as resp:
+            bruto = resp.read(1024 * 1024)
+            return json.loads(bruto.decode("utf-8")) if bruto else {}
+    except HTTPError as exc:
+        try:
+            erro = json.loads(exc.read(65536).decode("utf-8"))
+        except Exception:
+            erro = {}
+        mensagem = (erro.get("msg") or erro.get("message") or erro.get("error_description")
+                    or erro.get("error") or "Não foi possível concluir a autenticação.")
+        raise ValueError(str(mensagem)[:240])
+
+
+def _auth_usuario_atual():
+    sid = session.get("clipador_sid")
+    if not sid:
+        return None
+    with _AUTH_LOCK:
+        item = _AUTH_SESSOES.get(sid)
+        if not item:
+            return None
+        if item.get("expira", 0) < time.time():
+            _AUTH_SESSOES.pop(sid, None)
+            session.pop("clipador_sid", None)
+            return None
+        return {"id": item["id"], "email": item["email"]}
+
+
+_CONTA_HTML = r'''<!doctype html>
+<html lang="pt-BR"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Minha conta | Clipador da Kick</title><style>
+:root{color-scheme:dark;--bg:#080d0a;--card:#101a13;--line:#26382b;--green:#58e879;--text:#effff2;--muted:#aab8ad}
+*{box-sizing:border-box}body{margin:0;min-height:100vh;background:radial-gradient(ellipse at top,#14251a,#080d0a 58%);font:16px system-ui,-apple-system,Segoe UI,sans-serif;color:var(--text);display:grid;place-items:center;padding:22px}
+main{width:min(100%,460px);border:1px solid var(--line);border-radius:22px;background:linear-gradient(150deg,#101a13,#0a100c);padding:clamp(22px,5vw,34px);box-shadow:0 24px 70px #0008}
+a{color:var(--green);text-decoration:none}.marca{text-align:center;margin-bottom:24px}.marca strong{display:block;font-size:1.45rem;letter-spacing:.08em}.marca span{color:var(--muted);font-size:.88rem}
+h1{font-size:1.35rem;margin:0 0 7px}.sub{color:var(--muted);font-size:.9rem;line-height:1.5;margin:0 0 22px}.tabs{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-bottom:20px}.tabs button{border:1px solid var(--line);border-radius:10px;padding:11px;background:#0a100c;color:var(--muted);font-weight:700;cursor:pointer}.tabs button.ativo{background:#173a22;border-color:#347d49;color:var(--text)}label{display:block;font-size:.86rem;font-weight:650;margin:14px 0 7px}input{width:100%;padding:14px;border:1px solid #34483a;border-radius:11px;background:#080e0a;color:var(--text);font:inherit;outline:none}input:focus{border-color:var(--green)}.acao{width:100%;padding:14px;margin-top:20px;border:0;border-radius:11px;background:linear-gradient(90deg,#58e879,#a1f3a8);color:#07100a;font-weight:850;font-size:1rem;cursor:pointer}.acao:disabled{opacity:.55;cursor:wait}.msg{display:none;margin-top:16px;padding:12px;border:1px solid var(--line);border-radius:10px;color:var(--muted);font-size:.88rem;line-height:1.5}.msg.visivel{display:block}.voltar{display:block;text-align:center;margin-top:22px;color:var(--muted);font-size:.88rem}.conta-logada{display:none;text-align:center}.conta-logada p{color:var(--muted);overflow-wrap:anywhere}.secundario{background:transparent;border:1px solid var(--line);color:var(--text);border-radius:10px;padding:12px 18px;cursor:pointer}
+</style></head><body><main>
+<div class="marca"><strong>CLIPADOR</strong><span>Powered by Kick</span></div>
+<section id="painel-form"><h1 id="titulo">Entre na sua conta</h1><p class="sub">Acesse sua conta ou crie uma gratuitamente para usar o Clipador.</p>
+<div class="tabs"><button type="button" id="tab-login" class="ativo">Entrar</button><button type="button" id="tab-cadastro">Criar conta</button></div>
+<form id="form-auth"><label for="email">E-mail</label><input id="email" type="email" autocomplete="email" required maxlength="254" placeholder="voce@exemplo.com"><label for="senha">Senha</label><input id="senha" type="password" autocomplete="current-password" required minlength="6" maxlength="128" placeholder="Sua senha"><button class="acao" id="enviar" type="submit">Entrar</button></form>
+<div class="msg" id="mensagem" role="status" aria-live="polite"></div></section>
+<section class="conta-logada" id="painel-logado"><h1>Você está conectado!</h1><p id="email-logado"></p><button class="secundario" id="sair" type="button">Sair da conta</button></section>
+<a class="voltar" href="/">← Voltar ao Clipador</a></main>
+<script>
+(function(){const $=id=>document.getElementById(id);let modo='login';
+function mensagem(txt){$('mensagem').textContent=txt;$('mensagem').classList.add('visivel')}
+function alternar(novo){modo=novo;$('tab-login').classList.toggle('ativo',modo==='login');$('tab-cadastro').classList.toggle('ativo',modo==='cadastro');$('titulo').textContent=modo==='login'?'Entre na sua conta':'Crie sua conta grátis';$('enviar').textContent=modo==='login'?'Entrar':'Criar conta';$('senha').autocomplete=modo==='login'?'current-password':'new-password';$('mensagem').classList.remove('visivel')}
+$('tab-login').addEventListener('click',()=>alternar('login'));$('tab-cadastro').addEventListener('click',()=>alternar('cadastro'));
+$('form-auth').addEventListener('submit',async ev=>{ev.preventDefault();const btn=$('enviar');btn.disabled=true;btn.textContent='Aguarde...';$('mensagem').classList.remove('visivel');try{const r=await fetch(modo==='login'?'/api/auth/login':'/api/auth/signup',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({email:$('email').value.trim(),senha:$('senha').value})});const d=await r.json();if(!r.ok)throw new Error(d.erro||'Não foi possível concluir.');if(modo==='cadastro'){mensagem(d.mensagem||'Conta criada! Confira seu e-mail para confirmar o cadastro. Depois volte aqui e entre.');alternar('login');mensagem(d.mensagem||'Conta criada! Confira seu e-mail para confirmar o cadastro. Depois volte aqui e entre.')}else{mensagem('Login realizado. Abrindo o Clipador...');location.href='/'} }catch(e){mensagem(e.message||'Erro de conexão. Tente novamente.')}finally{btn.disabled=false;btn.textContent=modo==='login'?'Entrar':'Criar conta'}});
+$('sair').addEventListener('click',async()=>{await fetch('/api/auth/logout',{method:'POST'});location.reload()});
+(async()=>{const hash=new URLSearchParams(location.hash.replace(/^#/, ''));const access=hash.get('access_token');if(access){try{const r=await fetch('/api/auth/confirm',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({access_token:access,refresh_token:hash.get('refresh_token')||''})});const d=await r.json();history.replaceState(null,'',location.pathname+location.search);if(!r.ok)throw new Error(d.erro||'Confirmação inválida');$('painel-form').style.display='none';$('painel-logado').style.display='block';$('email-logado').textContent=d.email||'E-mail confirmado';return}catch(e){history.replaceState(null,'',location.pathname+location.search);mensagem(e.message)}}const r=await fetch('/api/auth/me');const d=await r.json();if(d.autenticado){$('painel-form').style.display='none';$('painel-logado').style.display='block';$('email-logado').textContent=d.email||''}})().catch(()=>{});
+})();
+</script></body></html>'''
+
+
 # ============================== ROTAS ==============================
+
+@app.route("/conta")
+def pagina_conta():
+    return Response(_CONTA_HTML, mimetype="text/html")
+
+
+@app.route("/api/auth/signup", methods=["POST"])
+@limitar("auth_signup", 5, 300)
+def api_auth_signup():
+    dados = request.get_json(silent=True) or {}
+    email = str(dados.get("email", "")).strip().lower()
+    senha = str(dados.get("senha", ""))
+    if not re.match(r"^[^\s@]+@[^\s@]+\.[^\s@]+$", email) or len(email) > 254:
+        return jsonify({"erro": "Informe um e-mail válido."}), 400
+    if len(senha) < 6 or len(senha) > 128:
+        return jsonify({"erro": "A senha precisa ter entre 6 e 128 caracteres."}), 400
+    try:
+        redir = quote(request.url_root.rstrip("/") + "/conta", safe="")
+        resultado = _supabase_auth("signup", {"email": email, "password": senha}, "redirect_to=" + redir)
+        if resultado.get("access_token") and resultado.get("user"):
+            usuario = resultado["user"]
+            sid = secrets.token_urlsafe(32)
+            with _AUTH_LOCK:
+                _AUTH_SESSOES[sid] = {"id": usuario["id"], "email": usuario.get("email", email),
+                                     "access_token": resultado["access_token"],
+                                     "refresh_token": resultado.get("refresh_token"),
+                                     "expira": time.time() + int(resultado.get("expires_in", 3600))}
+            session.clear()
+            session.permanent = True
+            session["clipador_sid"] = sid
+            return jsonify({"mensagem": "Conta criada e login realizado.", "autenticado": True})
+        return jsonify({"mensagem": "Cadastro iniciado! Confira seu e-mail para confirmar a conta. Depois volte à página de login."})
+    except RuntimeError as exc:
+        return jsonify({"erro": str(exc)}), 503
+    except ValueError as exc:
+        return jsonify({"erro": str(exc)}), 400
+    except Exception:
+        log.exception("Falha no cadastro Supabase")
+        return jsonify({"erro": "Não foi possível falar com o serviço de autenticação. Tente novamente."}), 502
+
+
+@app.route("/api/auth/login", methods=["POST"])
+@limitar("auth_login", 8, 300)
+def api_auth_login():
+    dados = request.get_json(silent=True) or {}
+    email = str(dados.get("email", "")).strip().lower()
+    senha = str(dados.get("senha", ""))
+    if not email or not senha:
+        return jsonify({"erro": "Informe e-mail e senha."}), 400
+    try:
+        resultado = _supabase_auth("token", {"email": email, "password": senha}, "grant_type=password")
+        usuario = resultado.get("user") or {}
+        access = resultado.get("access_token")
+        refresh = resultado.get("refresh_token")
+        if not access or not usuario.get("id"):
+            return jsonify({"erro": "O Supabase não retornou uma sessão válida."}), 502
+        sid = secrets.token_urlsafe(32)
+        with _AUTH_LOCK:
+            _AUTH_SESSOES[sid] = {"id": usuario["id"], "email": usuario.get("email", email),
+                                 "access_token": access, "refresh_token": refresh,
+                                 "expira": time.time() + int(resultado.get("expires_in", 3600))}
+        session.clear()
+        session.permanent = True
+        session["clipador_sid"] = sid
+        return jsonify({"autenticado": True, "email": usuario.get("email", email)})
+    except RuntimeError as exc:
+        return jsonify({"erro": str(exc)}), 503
+    except ValueError as exc:
+        return jsonify({"erro": str(exc)}), 401
+    except Exception:
+        log.exception("Falha no login Supabase")
+        return jsonify({"erro": "Não foi possível falar com o serviço de autenticação. Tente novamente."}), 502
+
+
+@app.route("/api/auth/confirm", methods=["POST"])
+def api_auth_confirm():
+    dados = request.get_json(silent=True) or {}
+    access = str(dados.get("access_token", ""))
+    refresh = str(dados.get("refresh_token", ""))
+    if not access or len(access) > 10000:
+        return jsonify({"erro": "Link de confirmação inválido. Entre com seu e-mail e senha."}), 400
+    try:
+        req = Request(SUPABASE_URL + "/auth/v1/user", headers={
+            "apikey": SUPABASE_PUBLISHABLE_KEY,
+            "Authorization": "Bearer " + access,
+            "Accept": "application/json",
+        })
+        with urlopen(req, timeout=20) as resp:
+            usuario = json.loads(resp.read(65536).decode("utf-8"))
+        if not usuario.get("id"):
+            return jsonify({"erro": "Não foi possível validar a confirmação."}), 401
+        sid = secrets.token_urlsafe(32)
+        with _AUTH_LOCK:
+            _AUTH_SESSOES[sid] = {"id": usuario["id"], "email": usuario.get("email", ""),
+                                 "access_token": access, "refresh_token": refresh,
+                                 "expira": time.time() + 3600}
+        session.clear()
+        session.permanent = True
+        session["clipador_sid"] = sid
+        return jsonify({"autenticado": True, "email": usuario.get("email", "")})
+    except Exception:
+        log.exception("Falha ao validar confirmação do Supabase")
+        return jsonify({"erro": "Não foi possível validar o link. Entre com seu e-mail e senha."}), 401
+
+
+@app.route("/api/auth/me")
+def api_auth_me():
+    usuario = _auth_usuario_atual()
+    return jsonify({"autenticado": bool(usuario), "email": usuario.get("email") if usuario else None})
+
+
+@app.route("/api/auth/logout", methods=["POST"])
+def api_auth_logout():
+    sid = session.pop("clipador_sid", None)
+    if sid:
+        with _AUTH_LOCK:
+            _AUTH_SESSOES.pop(sid, None)
+    session.clear()
+    return jsonify({"ok": True})
+
 
 def _responder_pagina(modo="inicio"):
     g.nonce = secrets.token_urlsafe(16)
@@ -5099,6 +5307,47 @@ def _responder_pagina(modo="inicio"):
         pagina = pagina.replace("<body>", '<body class="pagina-lives">', 1)
         pagina = pagina.replace('<a href="/" class="menu-link" aria-current="page">', '<a href="/" class="menu-link">', 1)
         pagina = pagina.replace('<a href="/lives" class="menu-link">', '<a href="/lives" class="menu-link" aria-current="page">', 1)
+    elif modo == "biblioteca":
+        pagina = pagina.replace("<body>", '<body class="pagina-biblioteca">', 1)
+        pagina = pagina.replace('<a href="/" class="menu-link" aria-current="page">', '<a href="/" class="menu-link">', 1)
+        pagina = pagina.replace('<a href="/biblioteca" class="menu-link">', '<a href="/biblioteca" class="menu-link" aria-current="page">', 1)
+        css = '''
+  body.pagina-biblioteca .layout, body.pagina-biblioteca .lives-sec { display:none !important; }
+  .biblioteca-pagina { max-width:1120px; margin:22px auto; }
+  .biblioteca-topo { display:flex; justify-content:space-between; align-items:center; gap:16px; flex-wrap:wrap; margin-bottom:22px; }
+  .biblioteca-topo h1 { margin:0; color:var(--texto); font-size:clamp(1.45rem,3vw,2rem); }
+  .biblioteca-sub { color:var(--mutado); margin:7px 0 0; line-height:1.5; }
+  .biblioteca-status { display:flex; align-items:center; gap:8px; padding:9px 12px; border:1px solid var(--borda); border-radius:99px; color:var(--mutado); font-size:.8rem; }
+  .biblioteca-status i { width:8px; height:8px; border-radius:50%; background:#e5ad4d; display:inline-block; }
+  .biblioteca-vazio { border:1px solid var(--borda); border-radius:20px; background:linear-gradient(145deg,rgba(83,220,119,.07),var(--surface)); padding:clamp(24px,5vw,48px); text-align:center; }
+  .biblioteca-icone { width:66px; height:66px; margin:0 auto 18px; display:grid; place-items:center; border-radius:19px; background:rgba(83,220,119,.12); color:#72e991; font-size:2rem; }
+  .biblioteca-vazio h2 { margin:0 0 9px; color:var(--texto); font-size:1.2rem; }
+  .biblioteca-vazio p { max-width:560px; margin:0 auto 18px; color:var(--mutado); line-height:1.6; font-size:.9rem; }
+  .biblioteca-passo { max-width:650px; margin:22px auto 0; display:grid; grid-template-columns:repeat(auto-fit,minmax(170px,1fr)); gap:10px; text-align:left; }
+  .biblioteca-passo div { border:1px solid var(--borda); border-radius:12px; padding:13px; color:var(--mutado); font-size:.8rem; line-height:1.5; }
+  .biblioteca-passo strong { display:block; color:var(--texto); margin-bottom:4px; }
+'''
+        pagina = pagina.replace("</style>", css + "</style>", 1)
+        bloco = '''
+    <section class="biblioteca-pagina" aria-labelledby="biblioteca-titulo">
+      <div class="biblioteca-topo">
+        <div><h1 id="biblioteca-titulo">Minha Biblioteca</h1><p class="biblioteca-sub">Seus clipes guardados na sua própria nuvem.</p></div>
+        <div class="biblioteca-status"><i aria-hidden="true"></i> Google Drive ainda não conectado</div>
+      </div>
+      <div class="biblioteca-vazio">
+        <div class="biblioteca-icone" aria-hidden="true">▣</div>
+        <h2>Sua biblioteca vai ficar aqui</h2>
+        <p>Depois de conectar o Google Drive, os clipes enviados para sua conta aparecerão nesta página. Você poderá assistir, baixar ou abrir cada vídeo diretamente no Drive.</p>
+        <p><strong>A conexão ainda precisa ser configurada.</strong> Primeiro vamos concluir o login dos usuários e a autorização segura do Google. Não vamos pedir nem guardar a senha Google.</p>
+        <div class="biblioteca-passo">
+          <div><strong>1. Conectar uma vez</strong>Você autoriza o Clipador a acessar a pasta de clipes no seu Drive.</div>
+          <div><strong>2. Envio automático</strong>Cada vídeo finalizado é enviado para sua nuvem.</div>
+          <div><strong>3. Biblioteca atualizada</strong>Os arquivos aparecem aqui sem duplicar o armazenamento no site.</div>
+        </div>
+      </div>
+    </section>
+'''
+        pagina = pagina.replace('    <section class="lives-sec"', bloco + '    <section class="lives-sec"', 1)
     return Response(pagina, mimetype="text/html")
 
 
@@ -5112,6 +5361,12 @@ def inicio():
 def pagina_lives():
     stat_visita(ip_cliente())
     return _responder_pagina("lives")
+
+
+@app.route("/biblioteca")
+def pagina_biblioteca():
+    stat_visita(ip_cliente())
+    return _responder_pagina("biblioteca")
 
 
 @app.route("/logo.jpg")
