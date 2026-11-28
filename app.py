@@ -5104,7 +5104,14 @@ def _consultar_canal(c):
 # ============================== AUTENTICAÇÃO SUPABASE ==============================
 # A chave publicável é usada somente no servidor para chamar o endpoint Auth.
 # Tokens de sessão ficam em memória no servidor; o navegador recebe apenas um ID de sessão assinado.
+# Use sempre a raiz do projeto Supabase (https://<ref>.supabase.co).
+# Se alguém copiar por engano a URL da Data API, que termina em /rest/v1,
+# removemos esse sufixo para que as chamadas /auth/v1/... não sejam enviadas
+# ao PostgREST (isso causa o erro PGRST125: "Invalid path specified in request URL").
 SUPABASE_URL = os.environ.get("SUPABASE_URL", "").strip().rstrip("/")
+if SUPABASE_URL.lower().endswith("/rest/v1"):
+    SUPABASE_URL = SUPABASE_URL[:-len("/rest/v1")].rstrip("/")
+    log.warning("SUPABASE_URL terminava em /rest/v1; o sufixo foi removido automaticamente. Use a Project URL raiz no Railway.")
 SUPABASE_PUBLISHABLE_KEY = os.environ.get("SUPABASE_PUBLISHABLE_KEY", "").strip()
 _AUTH_SESSOES = {}
 _AUTH_LOCK = threading.Lock()
