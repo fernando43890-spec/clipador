@@ -1904,7 +1904,7 @@ HTML = r"""
         <a href="/#clipador" class="menu-link"><span class="menu-icon" aria-hidden="true">✂</span><span>Criar clipes</span></a>
         <a href="/lives" class="menu-link"><span class="menu-icon" aria-hidden="true">◉</span><span>Lives ao vivo</span></a>
         <a href="/biblioteca" class="menu-link"><span class="menu-icon" aria-hidden="true">▣</span><span>Minha Biblioteca</span></a>
-        <a href="/conta" class="menu-link"><span class="menu-icon" aria-hidden="true">♙</span><span>Entrar / Criar conta</span></a>
+        <a href="/conta" class="menu-link" id="menu-conta"><span class="menu-icon" aria-hidden="true">♙</span><span>Entrar / Criar conta</span></a>
         <div class="menu-separator" aria-hidden="true"></div>
         <div class="menu-caption">Comunidade</div>
         <button type="button" class="menu-link menu-feedback" id="menu-feedback"><span class="menu-icon" aria-hidden="true">✉</span><span>Enviar feedback</span></button>
@@ -5150,11 +5150,42 @@ def _auth_usuario_atual():
         item = _AUTH_SESSOES.get(sid)
         if not item:
             return None
-        if item.get("expira", 0) < time.time():
-            _AUTH_SESSOES.pop(sid, None)
+        # Copiamos os dados para não manter o lock durante a chamada HTTP.
+        item = dict(item)
+
+    if item.get("expira", 0) <= time.time() + 30:
+        refresh = item.get("refresh_token")
+        if not refresh:
+            with _AUTH_LOCK:
+                _AUTH_SESSOES.pop(sid, None)
             session.pop("clipador_sid", None)
             return None
-        return {"id": item["id"], "email": item["email"]}
+        try:
+            renovada = _supabase_auth(
+                "token", {"refresh_token": refresh}, "grant_type=refresh_token"
+            )
+            novo_access = renovada.get("access_token")
+            novo_refresh = renovada.get("refresh_token") or refresh
+            usuario = renovada.get("user") or {}
+            if not novo_access:
+                raise ValueError("O Supabase não retornou um token renovado.")
+            item.update({
+                "access_token": novo_access,
+                "refresh_token": novo_refresh,
+                "expira": time.time() + int(renovada.get("expires_in", 3600)),
+                "email": usuario.get("email") or item.get("email", ""),
+            })
+            with _AUTH_LOCK:
+                if sid in _AUTH_SESSOES:
+                    _AUTH_SESSOES[sid].update(item)
+        except Exception:
+            log.exception("Não foi possível renovar a sessão Supabase")
+            with _AUTH_LOCK:
+                _AUTH_SESSOES.pop(sid, None)
+            session.pop("clipador_sid", None)
+            return None
+
+    return {"id": item["id"], "email": item.get("email", "")}
 
 
 _CONTA_HTML = r'''<!doctype html>
@@ -5355,6 +5386,30 @@ def _responder_pagina(modo="inicio"):
     </section>
 '''
         pagina = pagina.replace('    <section class="lives-sec"', bloco + '    <section class="lives-sec"', 1)
+    # O menu é atualizado com o estado real da sessão do servidor. Assim, após
+    # login/confirmação, o usuário vê "Minha conta" em vez de "Entrar / Criar conta".
+    script_sessao = r'''<script nonce="__NONCE__">
+(async function(){
+  const link = document.getElementById('menu-conta');
+  if (!link) return;
+  try {
+    const resposta = await fetch('/api/auth/me', {credentials:'same-origin', cache:'no-store'});
+    if (!resposta.ok) return;
+    const dados = await resposta.json();
+    const texto = link.querySelector('span:last-child');
+    if (dados.autenticado) {
+      if (texto) texto.textContent = 'Minha conta';
+      link.title = 'Conectado como ' + (dados.email || 'usuário');
+      link.setAttribute('aria-label', 'Minha conta');
+    } else {
+      if (texto) texto.textContent = 'Entrar / Criar conta';
+      link.removeAttribute('title');
+      link.setAttribute('aria-label', 'Entrar ou criar conta');
+    }
+  } catch (_) { /* Se a API estiver indisponível, mantém o link padrão. */ }
+})();
+</script>'''
+    pagina = pagina.replace("</body>", script_sessao.replace("__NONCE__", g.nonce) + "\n</body>", 1)
     return Response(pagina, mimetype="text/html")
 
 
