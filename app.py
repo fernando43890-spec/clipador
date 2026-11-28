@@ -1965,13 +1965,13 @@ HTML = r"""
               <select id="formato">
                 <option value="original" selected>Horizontal</option>
                 <option value="vertical_blur">Vertical (desfocado)</option>
-                <option value="vertical_webcam">Vertical com webcam e frase do chat</option>
+                <option value="vertical_webcam">Vertical com webcam</option>
               </select>
             </div>
           </div>
           <div class="campo fmt-linha">
             <div class="fmt-cel" id="fmt-cel" data-fmt="original" aria-hidden="true"><div class="fmt-prev"><i></i></div></div>
-            <p class="dica">Horizontal é o mais rápido, mas o início do corte pode variar alguns segundos. Vertical 9:16 reencoda o vídeo e demora mais; o modo desfocado preenche as laterais sem cortar a imagem. O modo com webcam põe a câmera em cima, um título no meio e o jogo embaixo (só em canais já configurados: __WEBCAMS__; nos outros sai o desfocado).</p>
+            <p class="dica">Horizontal é o mais rápido, mas o início do corte pode variar alguns segundos. Vertical 9:16 reencoda o vídeo e demora mais; o modo desfocado preenche as laterais sem cortar a imagem. O modo com webcam põe a câmera em cima e o jogo ocupa todo o restante da tela (só em canais já configurados: __WEBCAMS__; nos outros sai o desfocado).</p>
           </div>
 
           <button id="btn-gravar" type="button" class="btn-principal">Cortar meu vídeo</button>
@@ -3534,11 +3534,10 @@ def extrair_stream(url):
 
 
 # ============================== LAYOUT VERTICAL COM WEBCAM ==============================
-# Webcam em cima, faixa verde com texto branco no meio e a tela do jogo embaixo (720x1280), com a marca do site.
+# Layout vertical 9:16: webcam em cima e tela do jogo embaixo, sem faixa ou texto.
 LV_W, LV_H = 720, 1280
-LV_CAM, LV_BANDA = 400, 150
-LV_JOGO = LV_H - LV_CAM - LV_BANDA
-COR_BANDA = "0x58E879"  # verde principal do site
+LV_CAM = 400
+LV_JOGO = LV_H - LV_CAM  # webcam em cima e jogo ocupando todo o restante
 
 # Fonte Poppins Bold (SIL Open Font License 1.1), reduzida às letras latinas, e a marca do site em círculo.
 _FONTE_B64 = (
@@ -4193,21 +4192,17 @@ TEM_DRAWTEXT = False
 
 
 def _preparar_layout_webcam():
-    """Grava a fonte e a marca em disco e confere se este ffmpeg sabe escrever texto (drawtext)."""
+    """Grava a marca do site; o layout de webcam não depende mais de texto ou drawtext."""
     global TEM_DRAWTEXT
     try:
-        for caminho, b64 in ((FONTE_TITULO, _FONTE_B64), (MARCA_PNG, _MARCA_B64)):
-            dados = base64.b64decode(b64)
-            if not os.path.isfile(caminho) or os.path.getsize(caminho) != len(dados):
-                with open(caminho, "wb") as f:
-                    f.write(dados)
-        r = subprocess.run(["ffmpeg", "-hide_banner", "-filters"], capture_output=True, text=True, timeout=15)
-        TEM_DRAWTEXT = "drawtext" in r.stdout
+        dados = base64.b64decode(_MARCA_B64)
+        if not os.path.isfile(MARCA_PNG) or os.path.getsize(MARCA_PNG) != len(dados):
+            with open(MARCA_PNG, "wb") as f:
+                f.write(dados)
+        TEM_DRAWTEXT = True  # Mantido como sinalizador de compatibilidade; drawtext não é mais necessário.
     except Exception as e:
         log.warning("layout com webcam desativado: %s", str(e)[:200])
         TEM_DRAWTEXT = False
-    if not TEM_DRAWTEXT:
-        log.warning("Este ffmpeg não tem o filtro drawtext: o formato 'vertical com webcam' vai sair como vertical desfocado.")
 
 
 def webcam_do_canal(canal):
@@ -4281,16 +4276,13 @@ def _grafo_webcam(canal, idx, frase=None):
     else:                                       # webcam à esquerda
         x = "min(iw-%s,max((iw-%s)/2,iw*%.4f))" % (larg, larg, cx + cw)
     jogo = "crop=w='%s':h=ih:x='%s':y=0,scale=%d:%d" % (larg, x, LV_W, LV_JOGO)
-    banda = ",".join(parte for parte in (
-        "scale=16:16", "scale=%d:%d" % (LV_W, LV_BANDA),
-        _degrade_faixa(0, LV_BANDA, LV_W), _filtros_faixa(canal, idx, frase)) if parte)
     return (
-        "[0:v]fps=30,split=3[s1][s2][s3];"
-        "[s1]%s[cam];[s2]%s[banda];[s3]%s[jogo];"
-        "[cam][banda][jogo]vstack=inputs=3[emp];"
+        "[0:v]fps=30,split=2[s1][s2];"
+        "[s1]%s[cam];[s2]%s[jogo];"
+        "[cam][jogo]vstack=inputs=2[emp];"
         "movie='%s',format=rgba[wm];"
         "[emp][wm]overlay=W-w-16:16,setsar=1,format=yuv420p[outv]"
-    ) % (cam, banda, jogo, _esc_filtro(MARCA_PNG))
+    ) % (cam, jogo, _esc_filtro(MARCA_PNG))
 
 
 _preparar_layout_webcam()
