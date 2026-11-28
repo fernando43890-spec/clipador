@@ -37,6 +37,7 @@ import base64
 import contextlib
 import functools
 import hashlib
+import http.client
 import json
 import logging
 import math
@@ -3393,6 +3394,7 @@ def criar_job(tipo, cota, **extra):
                 "tamanho_clipe": SEG, "formato": "original",
                 "ip": ip, "atualizado": time.time(),
                 "cota": cota, "clipes_antes": 0,
+                "user_id": extra.get("user_id"), "drive_uploads": 0, "drive_errors": [],
             }
             job.update(extra)
             JOBS[job_id] = job
@@ -4480,6 +4482,7 @@ def gravar(job_id, url, minutos, seg=SEG, formato="original"):
             ok, nota = converter_vertical(entrada, saida, formato, canal_slug, convertidos, frase)
             _remover_arquivo(entrada)
             if ok:
+                _enviar_clipe_drive(job_id, saida, convertidos + 1)
                 convertidos += 1
             else:
                 notas.append("Trecho %d falhou: %s" % (i + 1, nota))
@@ -4492,6 +4495,8 @@ def gravar(job_id, url, minutos, seg=SEG, formato="original"):
             _remover_arquivo(os.path.join(pasta, finais.pop()))
             notas.append("Um clipe incompleto no final foi descartado.")
         total = len(finais)
+        for numero, nome in enumerate(finais, 1):
+            _enviar_clipe_drive(job_id, os.path.join(pasta, nome), numero)
 
     if total > 0:
         atualizar_job(job_id, estado="fim", clipes=total, msg="Pronto! %d clipes gerados." % total,
@@ -4940,6 +4945,7 @@ def cortar_lote(job_id, lote, formato):
             frase = frase_mais_repetida_chat(mensagens_chat, ini, ini + tam)
         ok, nota = cortar_clipe(job_id, feitos, ini, formato, frase=frase)
         if ok:
+            _enviar_clipe_drive(job_id, os.path.join(JOBS[job_id]["pasta"], "clipe_%03d.mp4" % feitos), feitos + 1)
             feitos += 1
             novos += 1
             info.append({"n": feitos, "ini": int(ini), "fim": int(ini + tam), "msgs": score})
@@ -5371,6 +5377,18 @@ def _criptografar_token_drive(token):
     return Fernet(chave).encrypt(token.encode("utf-8")).decode("ascii")
 
 
+def _descriptografar_token_drive(token):
+    try:
+        from cryptography.fernet import Fernet
+    except ImportError:
+        raise RuntimeError("Falta instalar a dependência cryptography no requirements.txt.")
+    segredo = os.environ.get("CLIPADOR_SECRET_KEY", "").strip()
+    if len(segredo) < 32:
+        raise RuntimeError("CLIPADOR_SECRET_KEY não está configurada corretamente no Railway.")
+    chave = base64.urlsafe_b64encode(hashlib.sha256(segredo.encode("utf-8")).digest())
+    return Fernet(chave).decrypt(token.encode("ascii")).decode("utf-8")
+
+
 def _supabase_drive_request(method, path, payload=None):
     if not SUPABASE_SERVICE_ROLE_KEY:
         raise RuntimeError("Configure SUPABASE_SERVICE_ROLE_KEY no Railway.")
@@ -5490,6 +5508,182 @@ def api_google_drive_status():
         log.exception("Falha ao consultar status do Google Drive")
         return jsonify({"autenticado": True, "conectado": False, "erro": "Não foi possível consultar a conexão."}), 502
 
+def _google_drive_token_usuario(user_id):
+    """Recupera e descriptografa o refresh token e solicita um access token novo."""
+    from urllib.parse import quote as _q
+    bruto = _supabase_drive_request(
+        "GET", "google_drive_connections?user_id=eq." + _q(str(user_id)) +
+        "&select=encrypted_refresh_token,google_email"
+    )
+    linhas = json.loads(bruto.decode("utf-8")) if bruto else []
+    if not linhas:
+        raise RuntimeError("Este usuário ainda não conectou o Google Drive.")
+    refresh = _descriptografar_token_drive(linhas[0]["encrypted_refresh_token"])
+    tokens = _google_post_form("https://oauth2.googleapis.com/token", {
+        "client_id": GOOGLE_CLIENT_ID,
+        "client_secret": GOOGLE_CLIENT_SECRET,
+        "refresh_token": refresh,
+        "grant_type": "refresh_token",
+    })
+    access = tokens.get("access_token")
+    if not access:
+        raise RuntimeError("O Google não retornou um token de acesso.")
+    return access
+
+
+def _google_drive_json(access, method, url, payload=None):
+    corpo = json.dumps(payload).encode("utf-8") if payload is not None else None
+    req = Request(url, data=corpo, method=method, headers={
+        "Authorization": "Bearer " + access,
+        "Accept": "application/json",
+        "Content-Type": "application/json",
+    })
+    try:
+        with urlopen(req, timeout=45) as resp:
+            bruto = resp.read(2 * 1024 * 1024)
+            return json.loads(bruto.decode("utf-8")) if bruto else {}
+    except HTTPError as exc:
+        detalhe = exc.read(3000).decode("utf-8", "replace")
+        log.error("Google Drive API HTTP %s: %s", exc.code, detalhe[:700])
+        raise RuntimeError("O Google Drive recusou uma operação (HTTP %s)." % exc.code)
+
+
+def _google_drive_pasta(access):
+    from urllib.parse import urlencode
+    q = "name='Clipador Kick' and mimeType='application/vnd.google-apps.folder' and trashed=false"
+    url = "https://www.googleapis.com/drive/v3/files?" + urlencode({
+        "q": q, "spaces": "drive", "pageSize": "10", "fields": "files(id,name)"
+    })
+    dados = _google_drive_json(access, "GET", url)
+    pastas = dados.get("files") or []
+    if pastas:
+        return pastas[0]["id"]
+    nova = _google_drive_json(access, "POST", "https://www.googleapis.com/drive/v3/files?fields=id", {
+        "name": "Clipador Kick", "mimeType": "application/vnd.google-apps.folder"
+    })
+    if not nova.get("id"):
+        raise RuntimeError("Não foi possível criar a pasta Clipador Kick no Google Drive.")
+    return nova["id"]
+
+
+def _google_drive_upload_resumable(access, caminho, nome, pasta_id):
+    """Upload em blocos para não carregar o vídeo inteiro na memória do Railway."""
+    tamanho = os.path.getsize(caminho)
+    if tamanho <= 0:
+        raise RuntimeError("O clipe está vazio.")
+    metadata = json.dumps({"name": nome, "mimeType": "video/mp4", "parents": [pasta_id]}).encode("utf-8")
+    req = Request(
+        "https://www.googleapis.com/upload/drive/v3/files?uploadType=resumable&fields=id,name,webViewLink,createdTime,size",
+        data=metadata, method="POST", headers={
+            "Authorization": "Bearer " + access,
+            "Content-Type": "application/json; charset=UTF-8",
+            "X-Upload-Content-Type": "video/mp4",
+            "X-Upload-Content-Length": str(tamanho),
+        }
+    )
+    try:
+        with urlopen(req, timeout=45) as resp:
+            sessao = resp.headers.get("Location")
+    except HTTPError as exc:
+        detalhe = exc.read(3000).decode("utf-8", "replace")
+        log.error("Google Drive início upload HTTP %s: %s", exc.code, detalhe[:700])
+        raise RuntimeError("Não foi possível iniciar o envio ao Google Drive (HTTP %s)." % exc.code)
+    if not sessao:
+        raise RuntimeError("O Google Drive não retornou o endereço de envio.")
+    parsed = urlparse(sessao)
+    conn = http.client.HTTPSConnection(parsed.hostname, timeout=180)
+    caminho_url = parsed.path + (("?" + parsed.query) if parsed.query else "")
+    bloco = 8 * 1024 * 1024
+    resultado = None
+    try:
+        with open(caminho, "rb") as f:
+            inicio = 0
+            while inicio < tamanho:
+                dados = f.read(min(bloco, tamanho - inicio))
+                fim = inicio + len(dados) - 1
+                conn.request("PUT", caminho_url, body=dados, headers={
+                    "Content-Length": str(len(dados)),
+                    "Content-Type": "video/mp4",
+                    "Content-Range": "bytes %d-%d/%d" % (inicio, fim, tamanho),
+                })
+                resp = conn.getresponse()
+                corpo = resp.read(1024 * 1024)
+                if resp.status in (200, 201):
+                    resultado = json.loads(corpo.decode("utf-8")) if corpo else {}
+                    inicio = tamanho
+                elif resp.status == 308:
+                    inicio = fim + 1
+                else:
+                    log.error("Google Drive upload HTTP %s: %s", resp.status, corpo[:700].decode("utf-8", "replace"))
+                    raise RuntimeError("O Google Drive interrompeu o envio (HTTP %s)." % resp.status)
+        if not resultado or not resultado.get("id"):
+            raise RuntimeError("O Google Drive não confirmou o arquivo enviado.")
+        return resultado
+    finally:
+        conn.close()
+
+
+def _enviar_clipe_drive(job_id, caminho, numero):
+    """Envia um clipe pronto ao Drive particular do dono do job. Falhas não interrompem os cortes."""
+    with JOBS_LOCK:
+        job = JOBS.get(job_id)
+        user_id = job.get("user_id") if job else None
+    if not user_id or not os.path.isfile(caminho):
+        return False
+    try:
+        access = _google_drive_token_usuario(user_id)
+        pasta_id = _google_drive_pasta(access)
+        nome = "clipe_%02d_%s.mp4" % (int(numero), job_id[:6])
+        enviado = _google_drive_upload_resumable(access, caminho, nome, pasta_id)
+        with JOBS_LOCK:
+            job = JOBS.get(job_id)
+            if job is not None:
+                job["drive_uploads"] = int(job.get("drive_uploads") or 0) + 1
+                job["drive_last_file"] = enviado.get("id")
+        log.info("Clipe enviado ao Google Drive: job=%s numero=%s", job_id, numero)
+        return True
+    except Exception as exc:
+        log.exception("Falha ao enviar clipe %s do job %s ao Google Drive", numero, job_id)
+        with JOBS_LOCK:
+            job = JOBS.get(job_id)
+            if job is not None:
+                erros = list(job.get("drive_errors") or [])
+                erros.append("Clipe %s: %s" % (numero, str(exc)[:180]))
+                job["drive_errors"] = erros[-10:]
+        return False
+
+
+@app.route("/api/google/drive/files")
+def api_google_drive_files():
+    usuario = _auth_usuario_atual()
+    if not usuario:
+        return jsonify({"autenticado": False, "arquivos": []}), 401
+    try:
+        from urllib.parse import urlencode
+        access = _google_drive_token_usuario(usuario["id"])
+        pasta_id = _google_drive_pasta(access)
+        q = "'" + pasta_id + "' in parents and mimeType='video/mp4' and trashed=false"
+        url = "https://www.googleapis.com/drive/v3/files?" + urlencode({
+            "q": q, "spaces": "drive", "pageSize": "100",
+            "orderBy": "createdTime desc",
+            "fields": "files(id,name,size,createdTime,webViewLink,mimeType)"
+        })
+        dados = _google_drive_json(access, "GET", url)
+        arquivos = []
+        for item in dados.get("files") or []:
+            arquivos.append({
+                "id": item.get("id"),
+                "nome": item.get("name") or "Clipe.mp4",
+                "tamanho": item.get("size") or "0",
+                "criado": item.get("createdTime"),
+                "link": item.get("webViewLink") or ("https://drive.google.com/file/d/%s/view" % item.get("id")),
+            })
+        return jsonify({"autenticado": True, "arquivos": arquivos})
+    except Exception:
+        log.exception("Falha ao listar arquivos do Google Drive")
+        return jsonify({"erro": "Não foi possível carregar os clipes do Google Drive."}), 502
+
+
 def _responder_pagina(modo="inicio"):
     g.nonce = secrets.token_urlsafe(16)
     pagina = PAGINA.replace("__NONCE__", g.nonce).replace("__OGIMG__", request.url_root + "logo.jpg")
@@ -5516,6 +5710,11 @@ def _responder_pagina(modo="inicio"):
   .biblioteca-passo { max-width:650px; margin:22px auto 0; display:grid; grid-template-columns:repeat(auto-fit,minmax(170px,1fr)); gap:10px; text-align:left; }
   .biblioteca-passo div { border:1px solid var(--borda); border-radius:12px; padding:13px; color:var(--mutado); font-size:.8rem; line-height:1.5; }
   .biblioteca-passo strong { display:block; color:var(--texto); margin-bottom:4px; }
+  .drive-arquivos { max-width:760px; margin:22px auto 0; text-align:left; }
+  .drive-arquivo { display:flex; align-items:center; justify-content:space-between; gap:12px; padding:13px 15px; margin-top:9px; border:1px solid var(--borda); border-radius:12px; background:var(--surface); }
+  .drive-arquivo strong { display:block; color:var(--texto); overflow-wrap:anywhere; font-size:.9rem; }
+  .drive-arquivo small { color:var(--mutado); font-size:.76rem; }
+  .drive-arquivo a { color:#72e991; font-weight:800; text-decoration:none; white-space:nowrap; }
 '''
         pagina = pagina.replace("</style>", css + "</style>", 1)
         bloco = '''
@@ -5526,14 +5725,10 @@ def _responder_pagina(modo="inicio"):
       </div>
       <div class="biblioteca-vazio">
         <div class="biblioteca-icone" aria-hidden="true">▣</div>
-        <h2>Sua biblioteca vai ficar aqui</h2>
-        <p>Depois de conectar o Google Drive, os clipes enviados para sua conta aparecerão nesta página. Você poderá assistir, baixar ou abrir cada vídeo diretamente no Drive.</p>
-        <p id="drive-mensagem"><strong>Conecte seu Google Drive</strong> para preparar sua biblioteca particular. O Clipador não recebe sua senha Google.</p><p><a id="drive-conectar" href="/google/drive/connect" style="display:inline-block;padding:13px 20px;border-radius:11px;background:linear-gradient(90deg,#58e879,#a1f3a8);color:#07100a;font-weight:850;text-decoration:none">Conectar Google Drive</a></p>
-        <div class="biblioteca-passo">
-          <div><strong>1. Conectar uma vez</strong>Você autoriza o Clipador a acessar a pasta de clipes no seu Drive.</div>
-          <div><strong>2. Envio automático</strong>Cada vídeo finalizado é enviado para sua nuvem.</div>
-          <div><strong>3. Biblioteca atualizada</strong>Os arquivos aparecem aqui sem duplicar o armazenamento no site.</div>
-        </div>
+        <h2>Seus clipes</h2>
+        <p id="drive-mensagem">Conecte seu Google Drive e gere clipes enquanto estiver conectado à sua conta do Clipador para enviá-los automaticamente.</p>
+        <p><a id="drive-conectar" href="/google/drive/connect" style="display:inline-block;padding:13px 20px;border-radius:11px;background:linear-gradient(90deg,#58e879,#a1f3a8);color:#07100a;font-weight:850;text-decoration:none">Conectar Google Drive</a></p>
+        <div id="drive-arquivos" class="drive-arquivos" aria-live="polite"><p>Carregando seus clipes...</p></div>
       </div>
     </section>
 '''
@@ -5569,10 +5764,32 @@ def _responder_pagina(modo="inicio"):
         const b = document.getElementById('drive-conectar'); if (b) b.href='/conta?proxima=/biblioteca';
       } else if (dd.conectado) {
         ds.innerHTML = '<i aria-hidden="true" style="background:#58e879"></i> Google Drive conectado';
-        const m = document.getElementById('drive-mensagem'); if (m) m.textContent='Drive conectado: ' + (dd.email || 'sua conta Google') + '. O envio automático dos clipes ainda será integrado.';
+        const m = document.getElementById('drive-mensagem'); if (m) m.textContent='Drive conectado: ' + (dd.email || 'sua conta Google') + '. Os próximos clipes gerados serão enviados para sua pasta Clipador Kick.';
         const b = document.getElementById('drive-conectar'); if (b) { b.textContent='Reconectar Google Drive'; }
+        const lista = document.getElementById('drive-arquivos');
+        if (lista) {
+          try {
+            const fr = await fetch('/api/google/drive/files', {credentials:'same-origin', cache:'no-store'});
+            const fd = await fr.json();
+            lista.replaceChildren();
+            if (!fr.ok) throw new Error(fd.erro || 'Falha ao carregar');
+            if (!fd.arquivos || !fd.arquivos.length) {
+              const vazio = document.createElement('p'); vazio.textContent='Ainda não há clipes enviados. Os próximos clipes gerados aparecerão aqui.'; lista.appendChild(vazio);
+            } else {
+              fd.arquivos.forEach(function(arq) {
+                const item = document.createElement('div'); item.className='drive-arquivo';
+                const info = document.createElement('div');
+                const nome = document.createElement('strong'); nome.textContent=arq.nome; info.appendChild(nome);
+                const tam = document.createElement('small'); const bytes=Number(arq.tamanho||0); tam.textContent=bytes ? (bytes/1048576).toFixed(1)+' MB' : 'Vídeo MP4'; info.appendChild(tam);
+                const abrir = document.createElement('a'); abrir.href=arq.link; abrir.target='_blank'; abrir.rel='noopener noreferrer'; abrir.textContent='Abrir';
+                item.appendChild(info); item.appendChild(abrir); lista.appendChild(item);
+              });
+            }
+          } catch (e) { lista.textContent='Não foi possível carregar os clipes agora. Atualize a página para tentar novamente.'; }
+        }
       } else {
         ds.innerHTML = '<i aria-hidden="true"></i> Google Drive ainda não conectado';
+        const lista = document.getElementById('drive-arquivos'); if (lista) lista.textContent='Conecte seu Google Drive para visualizar seus clipes nesta página.';
         if (dd.configurado === false) { const m=document.getElementById('drive-mensagem'); if(m) m.textContent='A configuração do Google Drive ainda está pendente no servidor.'; }
       }
     } catch (_) { ds.textContent='Não foi possível verificar o Google Drive'; }
@@ -5909,7 +6126,9 @@ def iniciar():
     formato = ler_formato(dados)
 
     cota = int(math.ceil(minutos * 60 / seg))   # 1 clipe por trecho de `seg` segundos
-    job_id, erro = criar_job("live", cota, tamanho_clipe=seg, formato=formato)
+    usuario = _auth_usuario_atual()
+    job_id, erro = criar_job("live", cota, tamanho_clipe=seg, formato=formato,
+                             user_id=usuario.get("id") if usuario else None)
     if erro:
         return jsonify({"id": "", "erro": erro}), 429
     iniciar_thread(job_id, gravar, url, minutos, seg, formato)
@@ -5929,7 +6148,9 @@ def iniciar_vod():
     qtd = max(1, min(ler_numero(dados.get("qtd", 5), 5), 15))
     formato = ler_formato(dados)
 
-    job_id, erro = criar_job("vod", qtd, tamanho_clipe=seg, formato=formato)
+    usuario = _auth_usuario_atual()
+    job_id, erro = criar_job("vod", qtd, tamanho_clipe=seg, formato=formato,
+                             user_id=usuario.get("id") if usuario else None)
     if erro:
         return jsonify({"id": "", "erro": erro}), 429
     iniciar_thread(job_id, gravar_vod, url, seg, qtd, formato)
@@ -6028,13 +6249,23 @@ def status(job_id):
         if not j:
             return jsonify({"estado": "erro", "msg": "Tarefa não encontrada (pode ter expirado).",
                             "clipes": 0, "diag": ""})
+        diagnostico = j.get("diag", "")
+        if j.get("user_id"):
+            diagnostico = (diagnostico + "\n" if diagnostico else "") + (
+                "Google Drive: %d clipe(s) enviado(s)." % int(j.get("drive_uploads") or 0)
+            )
+            erros_drive = j.get("drive_errors") or []
+            if erros_drive:
+                diagnostico += "\nAvisos de envio: " + " | ".join(erros_drive[-3:])
         return jsonify({
             "estado": j["estado"],
             "msg": j["msg"],
             "clipes": j["clipes"],
-            "diag": j.get("diag", ""),
+            "diag": diagnostico,
             "info": j.get("info", []),
             "restantes": max(0, len(j.get("picos", [])) - j.get("usados", 0)),
+            "drive_enviados": int(j.get("drive_uploads") or 0),
+            "drive_erros": list(j.get("drive_errors") or [])[-3:],
         })
 
 
