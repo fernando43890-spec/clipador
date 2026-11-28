@@ -1825,8 +1825,9 @@ HTML = r"""
   .menu-toggle[aria-expanded="true"] span:first-child { transform:translateY(7px) rotate(45deg); }
   .menu-toggle[aria-expanded="true"] span:nth-child(2) { opacity:0; }
   .menu-toggle[aria-expanded="true"] span:last-child { transform:translateY(-7px) rotate(-45deg); }
-  .menu-site { display:none; position:fixed; z-index:130; top:0; bottom:0; left:0; width:min(310px,86vw); padding:112px 18px 24px; overflow-y:auto; align-content:start; gap:8px; background:linear-gradient(165deg,#101a13 0%,#080d0a 72%); border-right:1px solid rgba(113,230,143,.22); box-shadow:24px 0 70px rgba(0,0,0,.62); }
+  .menu-site { display:none; position:fixed; z-index:130; top:0; bottom:0; left:0; width:min(390px,90vw); min-width: min(290px, 90vw); height:100vh; height:100dvh; box-sizing:border-box; padding:112px 22px max(24px,env(safe-area-inset-bottom)); overflow-y:auto; align-content:start; gap:8px; background:linear-gradient(165deg,#101a13 0%,#080d0a 72%); border-right:1px solid rgba(113,230,143,.22); box-shadow:24px 0 70px rgba(0,0,0,.62); }
   .menu-site.aberto { display:grid; animation:sidebar-in .22s ease both; }
+  body.menu-aberto::after { content:""; position:fixed; inset:0; z-index:125; background:rgba(0,0,0,.68); backdrop-filter:blur(3px); }
   @keyframes sidebar-in { from { opacity:0; transform:translateX(-14px); } to { opacity:1; transform:translateX(0); } }
   .menu-caption { padding:0 13px 10px; color:#64796a; font-size:.66rem; font-weight:900; letter-spacing:.16em; text-transform:uppercase; }
   .menu-link { display:flex; align-items:center; gap:13px; width:100%; min-height:49px; padding:0 14px; border:1px solid transparent; border-radius:12px; background:transparent; color:#b8c8bc; font:inherit; font-size:.9rem; font-weight:700; text-align:left; text-decoration:none; cursor:pointer; transition:background .18s ease,color .18s ease,border-color .18s ease,transform .18s ease; }
@@ -1849,7 +1850,7 @@ HTML = r"""
     .brand-copy small { font-size:.59rem; }
     .menu-toggle { margin-left:auto; order:2; }
     .btn-pix { order:3; }
-    .menu-site { top:0; padding-top:112px; }
+    .menu-site { top:0; left:0; width:min(390px,90vw); min-width:min(290px,90vw); height:100vh; height:100dvh; padding-top:112px; }
     .menu-site.aberto::before { content:'NAVEGAÇÃO'; position:absolute; top:84px; left:32px; color:#64796a; font-size:.66rem; font-weight:900; letter-spacing:.16em; }
     .wrap { padding-top:18px; }
   }
@@ -1871,6 +1872,9 @@ HTML = r"""
     .layout { max-width:1500px; margin:0 auto; gap:24px; }
   }
   @media (prefers-reduced-motion:reduce) { .menu-site.aberto { animation:none; } }
+  body.pagina-lives .layout { display:none !important; }
+  body.pagina-lives .lives-sec { display:block !important; margin-top:26px; }
+  body.pagina-lives .lives-sec .lives-titulo { font-size:1.35rem; }
 
 </style>
 </head>
@@ -1887,9 +1891,9 @@ HTML = r"""
       </button>
       <nav class="menu-site" id="menu-site" aria-label="Menu principal">
         <div class="menu-caption">Menu principal</div>
-        <a href="#topo" class="menu-link" aria-current="page"><span class="menu-icon" aria-hidden="true">⌂</span><span>Visão geral</span></a>
-        <a href="#clipador" class="menu-link"><span class="menu-icon" aria-hidden="true">✂</span><span>Criar clipes</span></a>
-        <a href="#lives-titulo" class="menu-link"><span class="menu-icon" aria-hidden="true">◉</span><span>Lives ao vivo</span></a>
+        <a href="/" class="menu-link" aria-current="page"><span class="menu-icon" aria-hidden="true">⌂</span><span>Visão geral</span></a>
+        <a href="/#clipador" class="menu-link"><span class="menu-icon" aria-hidden="true">✂</span><span>Criar clipes</span></a>
+        <a href="/lives" class="menu-link"><span class="menu-icon" aria-hidden="true">◉</span><span>Lives ao vivo</span></a>
         <div class="menu-separator" aria-hidden="true"></div>
         <div class="menu-caption">Comunidade</div>
         <button type="button" class="menu-link menu-feedback" id="menu-feedback"><span class="menu-icon" aria-hidden="true">✉</span><span>Enviar feedback</span></button>
@@ -2736,6 +2740,7 @@ $('btn-mais').addEventListener('click', maisClipes);
 
   function fecharMenu() {
     menu.classList.remove('aberto');
+    document.body.classList.remove('menu-aberto');
     botao.setAttribute('aria-expanded', 'false');
     botao.setAttribute('aria-label', 'Abrir menu');
   }
@@ -2743,6 +2748,7 @@ $('btn-mais').addEventListener('click', maisClipes);
   botao.addEventListener('click', function () {
     const aberto = !menu.classList.contains('aberto');
     menu.classList.toggle('aberto', aberto);
+    document.body.classList.toggle('menu-aberto', aberto);
     botao.setAttribute('aria-expanded', String(aberto));
     botao.setAttribute('aria-label', aberto ? 'Fechar menu' : 'Abrir menu');
   });
@@ -5086,12 +5092,26 @@ def _consultar_canal(c):
 
 # ============================== ROTAS ==============================
 
+def _responder_pagina(modo="inicio"):
+    g.nonce = secrets.token_urlsafe(16)
+    pagina = PAGINA.replace("__NONCE__", g.nonce).replace("__OGIMG__", request.url_root + "logo.jpg")
+    if modo == "lives":
+        pagina = pagina.replace("<body>", '<body class="pagina-lives">', 1)
+        pagina = pagina.replace('<a href="/" class="menu-link" aria-current="page">', '<a href="/" class="menu-link">', 1)
+        pagina = pagina.replace('<a href="/lives" class="menu-link">', '<a href="/lives" class="menu-link" aria-current="page">', 1)
+    return Response(pagina, mimetype="text/html")
+
+
 @app.route("/")
 def inicio():
     stat_visita(ip_cliente())
-    g.nonce = secrets.token_urlsafe(16)   # novo a cada resposta: é ele que autoriza o script e o CSS da página
-    pagina = PAGINA.replace("__NONCE__", g.nonce).replace("__OGIMG__", request.url_root + "logo.jpg")
-    return Response(pagina, mimetype="text/html")
+    return _responder_pagina("inicio")
+
+
+@app.route("/lives")
+def pagina_lives():
+    stat_visita(ip_cliente())
+    return _responder_pagina("lives")
 
 
 @app.route("/logo.jpg")
