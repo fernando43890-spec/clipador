@@ -123,6 +123,10 @@ RE_PASTA_JOB = re.compile(r"^([0-9a-f]{8}|[A-Za-z0-9_-]{22})$")
 # CLIPADOR_WEBCAMS='{"outrocanal": [0.75, 0.15, 0.23, 0.22]}'. Canais fora da lista saem no vertical desfocado.
 WEBCAMS = {
     "gabepeixe": (0.757, 0.152, 0.233, 0.223),   # webcam no canto superior direito
+    "coringa":   (0.000, 0.114, 0.240, 0.277),   # webcam à esquerda, um pouco abaixo do topo
+    "brabox":    (0.672, 0.000, 0.327, 0.326),   # webcam grande no canto superior direito
+    "yuri22":    (0.000, 0.000, 0.227, 0.227),   # webcam no canto superior esquerdo
+    "dona":      (0.718, 0.012, 0.281, 0.282),   # webcam no canto superior direito
 }
 try:
     for _c, _v in json.loads(os.environ.get("CLIPADOR_WEBCAMS", "") or "{}").items():
@@ -2685,6 +2689,7 @@ JOBS = {}
 JOBS_LOCK = threading.Lock()
 VAGAS = threading.BoundedSemaphore(MAX_SIMULTANEOS)           # análise de VOD e cortes
 VAGAS_CAPTURA = threading.BoundedSemaphore(MAX_CAPTURAS)      # captura ao vivo (copia o vídeo, quase não usa CPU)
+VAGAS_WHISPER = threading.BoundedSemaphore(1)                   # uma transcrição por vez (o Whisper pesa)
 VAGAS_VERTICAL = threading.BoundedSemaphore(MAX_VERTICAL)     # cada reencode para vertical, um de cada vez
 
 
@@ -4178,14 +4183,7 @@ def args_formato(formato, leve=False, canal=None, idx=0, frase=None):
     pw, ph = w // 5, h // 5
     # A faixa verde com a frase só entra se este ffmpeg tiver o filtro drawtext; sem ele o vertical sai sem texto
     # (em vez de falhar). Dentro do drawbox, "w"/"h" são do próprio retângulo, por isso usamos iw/ih.
-    if TEM_DRAWTEXT:
-        faixa = "".join(
-            "," + parte for parte in (
-                _degrade_faixa((h - LV_BANDA) // 2, LV_BANDA, w, 48),
-                _filtros_faixa(canal, idx, frase, y0=(h - LV_BANDA) // 2, largura=int(w * 0.9)),
-            ) if parte)  # sem frase (ex.: live ao vivo) não deixa vírgula sobrando
-    else:
-        faixa = ""
+    faixa = ""  # no vertical desfocado não entra faixa nem frase (a faixa é só do vertical com webcam)
     filtro = (
         "fps=30,split=2[fundo][frente];"
         "[fundo]scale=%d:%d:force_original_aspect_ratio=increase,crop=%d:%d,boxblur=4:1,"
@@ -4204,14 +4202,14 @@ def args_formato(formato, leve=False, canal=None, idx=0, frase=None):
             "-filter_threads", "1", "-filter_complex_threads", "1", "-f", "mp4"]
 
 
-def converter_vertical(entrada, saida, formato, canal=None, idx=0):
+def converter_vertical(entrada, saida, formato, canal=None, idx=0, frase=None):
     """Converte um trecho já gravado para vertical (fora do tempo real, então não depende da velocidade do servidor).
     Se o ffmpeg for morto por falta de memória, tenta de novo em qualidade reduzida."""
     erro = ""
     for leve in (False, True):
         threads = 1 if leve else THREADS_FFMPEG
         cmd = ["ffmpeg", "-nostdin", "-y", "-threads", str(threads), "-i", entrada,
-               *args_formato(formato, leve, canal, idx), saida]
+               *args_formato(formato, leve, canal, idx, frase), saida]
         try:
             with VAGAS_VERTICAL:
                 r = subprocess.run(cmd, capture_output=True, text=True, timeout=900)
@@ -4340,7 +4338,10 @@ def gravar(job_id, url, minutos, seg=SEG, formato="original"):
                           diag="\n".join(notas)[-600:])
             entrada = os.path.join(pasta, nome)
             saida = os.path.join(pasta, "clipe_%03d.mp4" % convertidos)
-            ok, nota = converter_vertical(entrada, saida, formato, canal_slug, convertidos)
+            frase = ""
+            if formato_efetivo(formato, canal_slug) == "vertical_webcam":  # só esse layout tem faixa com frase
+                frase = frase_de_arquivo_local(entrada, pasta)  # fala mais impactante do trecho ("" se não houver)
+            ok, nota = converter_vertical(entrada, saida, formato, canal_slug, convertidos, frase)
             _remover_arquivo(entrada)
             if ok:
                 convertidos += 1
@@ -4665,6 +4666,50 @@ def _pontuar_fala_streamer(texto):
     if len(t) > 115:
         score -= (len(t) - 115) / 35
     return score
+
+
+def frase_de_arquivo_local(entrada, pasta):
+    """Transcreve o áudio de um arquivo local (trecho já gravado de uma live ao vivo) com whisper.cpp
+    e devolve a fala mais impactante em maiúsculas. Devolve "" se o Whisper não estiver instalado,
+    se não houver fala aproveitável ou se der qualquer erro (o clipe sai sem frase, sem falhar)."""
+    if not WHISPER_CPP_MODELO or not os.path.isfile(WHISPER_CPP_MODELO):
+        return ""
+    fd, audio_path = tempfile.mkstemp(prefix="fala_", suffix=".wav", dir=pasta)
+    os.close(fd)
+    prefixo_json = os.path.join(pasta, "transcricao_" + secrets.token_hex(5))
+    json_path = prefixo_json + ".json"
+    try:
+        cmd_audio = ["ffmpeg", "-nostdin", "-y", "-i", entrada, "-vn", "-ac", "1", "-ar", "16000",
+                     "-c:a", "pcm_s16le", audio_path]
+        r = subprocess.run(cmd_audio, capture_output=True, text=True, timeout=120)
+        if r.returncode != 0 or not os.path.exists(audio_path) or os.path.getsize(audio_path) < 1000:
+            return ""
+        with VAGAS_WHISPER:
+            r = subprocess.run([WHISPER_CPP_BIN, "-m", WHISPER_CPP_MODELO, "-f", audio_path,
+                                "-l", "pt", "-oj", "-of", prefixo_json, "-nt", "-np"],
+                               capture_output=True, text=True, timeout=180)
+        if r.returncode != 0 or not os.path.isfile(json_path):
+            return ""
+        with open(json_path, "r", encoding="utf-8") as arq:
+            dados = json.load(arq)
+        candidatos = []
+        for seg in (dados.get("transcription") or dados.get("segments") or []):
+            texto = re.sub(r"\s+", " ", str(seg.get("text") or "")).strip(" .,-")
+            score = _pontuar_fala_streamer(texto)
+            if score > 0:
+                candidatos.append((score, texto))
+        if not candidatos:
+            return ""
+        frase = max(candidatos, key=lambda x: x[0])[1]
+        if len(frase) > 100:
+            frase = frase[:97].rsplit(" ", 1)[0] + "..."
+        return frase.upper()
+    except Exception as exc:
+        log.warning("Transcrição do trecho ao vivo indisponível: %s", exc)
+        return ""
+    finally:
+        _remover_arquivo(audio_path)
+        _remover_arquivo(json_path)
 
 
 def frase_impactante_streamer(job, ini, duracao):
