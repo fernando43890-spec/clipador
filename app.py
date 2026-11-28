@@ -5709,6 +5709,65 @@ def api_google_drive_video(file_id):
         return "Não foi possível reproduzir este vídeo agora", 502
 
 
+@app.route("/api/google/drive/thumbnail/<file_id>")
+@limitar("drive_thumbnail", 180)
+def api_google_drive_thumbnail(file_id):
+    """Entrega a miniatura privada do Drive para a prévia da Biblioteca."""
+    usuario = _auth_usuario_atual()
+    if not usuario or not re.fullmatch(r"[A-Za-z0-9_-]{10,200}", file_id or ""):
+        return "Não encontrado", 404
+    try:
+        from urllib.parse import urlencode
+        access = _google_drive_token_usuario(usuario["id"])
+        pasta_id = _google_drive_pasta(access)
+        meta_url = "https://www.googleapis.com/drive/v3/files/" + quote(file_id, safe="") + "?" + urlencode({"fields": "id,mimeType,parents,trashed,thumbnailLink"})
+        meta = _google_drive_json(access, "GET", meta_url)
+        if meta.get("trashed") or meta.get("mimeType") != "video/mp4" or pasta_id not in (meta.get("parents") or []):
+            return "Não encontrado", 404
+        thumb = meta.get("thumbnailLink")
+        if not thumb:
+            return "Miniatura indisponível", 404
+        parsed = urlparse(thumb)
+        if parsed.scheme != "https" or not (parsed.hostname or "").endswith(("googleusercontent.com", "googleapis.com")):
+            return "Miniatura inválida", 404
+        req = Request(thumb, headers={"Authorization": "Bearer " + access})
+        with urlopen(req, timeout=20) as upstream:
+            dados = upstream.read(4 * 1024 * 1024)
+            tipo = upstream.headers.get("Content-Type", "image/jpeg")
+        if not tipo.startswith("image/"):
+            return "Miniatura inválida", 502
+        return Response(dados, content_type=tipo, headers={"Cache-Control": "private, max-age=1800", "X-Content-Type-Options": "nosniff"})
+    except HTTPError as exc:
+        log.warning("Falha ao buscar miniatura do Drive (HTTP %s)", exc.code)
+        return "Miniatura indisponível", 404
+    except Exception:
+        log.exception("Falha ao carregar miniatura do Drive")
+        return "Miniatura indisponível", 404
+
+
+@app.route("/api/google/drive/files/<file_id>", methods=["DELETE"])
+@limitar("drive_delete", 30)
+def api_google_drive_delete(file_id):
+    """Exclui somente vídeos da pasta Clipador Kick pertencente ao usuário autenticado."""
+    usuario = _auth_usuario_atual()
+    if not usuario:
+        return jsonify({"erro": "Entre na sua conta para excluir clipes."}), 401
+    if not re.fullmatch(r"[A-Za-z0-9_-]{10,200}", file_id or ""):
+        return jsonify({"erro": "Arquivo inválido."}), 400
+    try:
+        access = _google_drive_token_usuario(usuario["id"])
+        pasta_id = _google_drive_pasta(access)
+        meta_url = "https://www.googleapis.com/drive/v3/files/" + quote(file_id, safe="") + "?fields=id,mimeType,parents,trashed"
+        meta = _google_drive_json(access, "GET", meta_url)
+        if meta.get("trashed") or meta.get("mimeType") != "video/mp4" or pasta_id not in (meta.get("parents") or []):
+            return jsonify({"erro": "Clipe não encontrado na sua pasta."}), 404
+        _google_drive_json(access, "DELETE", "https://www.googleapis.com/drive/v3/files/" + quote(file_id, safe=""))
+        return jsonify({"ok": True, "mensagem": "Clipe excluído do Google Drive."})
+    except Exception as exc:
+        log.exception("Falha ao excluir clipe do Google Drive")
+        return jsonify({"erro": str(exc)[:220] or "Não foi possível excluir o clipe."}), 502
+
+
 @app.route("/api/google/drive/files")
 def api_google_drive_files():
     usuario = _auth_usuario_atual()
@@ -5722,7 +5781,7 @@ def api_google_drive_files():
         url = "https://www.googleapis.com/drive/v3/files?" + urlencode({
             "q": q, "spaces": "drive", "pageSize": "100",
             "orderBy": "createdTime desc",
-            "fields": "files(id,name,size,createdTime,webViewLink,mimeType)"
+            "fields": "files(id,name,size,createdTime,webViewLink,mimeType,thumbnailLink)"
         })
         dados = _google_drive_json(access, "GET", url)
         arquivos = []
@@ -5733,6 +5792,7 @@ def api_google_drive_files():
                 "tamanho": item.get("size") or "0",
                 "criado": item.get("createdTime"),
                 "link": item.get("webViewLink") or ("https://drive.google.com/file/d/%s/view" % item.get("id")),
+                "miniatura": "/api/google/drive/thumbnail/" + quote(item.get("id") or "", safe=""),
             })
         return jsonify({"autenticado": True, "arquivos": arquivos})
     except Exception:
@@ -5771,6 +5831,12 @@ def _responder_pagina(modo="inicio"):
   .drive-arquivo strong { display:block; color:var(--texto); overflow-wrap:anywhere; font-size:.9rem; }
   .drive-arquivo small { color:var(--mutado); font-size:.76rem; }
   .drive-player { width:100%; aspect-ratio:16/9; display:block; margin:0; object-fit:contain; max-height:70vh; background:#000; border-radius:10px; }
+  .drive-acoes { display:flex; justify-content:flex-end; gap:8px; }
+  .drive-excluir { color:#fff; background:#a83232; border:1px solid #d45a5a; border-radius:9px; padding:9px 13px; font-weight:750; cursor:pointer; }
+  .drive-excluir:disabled { opacity:.55; cursor:wait; }
+  .drive-preview { position:relative; width:100%; aspect-ratio:16/9; background:#111; border-radius:10px; overflow:hidden; }
+  .drive-preview video { width:100%; height:100%; display:block; object-fit:contain; background:#000; }
+  .drive-preview video:not([poster]) { background:linear-gradient(135deg,#151515,#292929); }
 '''
         pagina = pagina.replace("</style>", css + "</style>", 1)
         bloco = '''
@@ -5837,17 +5903,33 @@ def _responder_pagina(modo="inicio"):
                 const info = document.createElement('div');
                 const nome = document.createElement('strong'); nome.textContent=arq.nome; info.appendChild(nome);
                 const tam = document.createElement('small'); const bytes=Number(arq.tamanho||0); tam.textContent=bytes ? (bytes/1048576).toFixed(1)+' MB' : 'Vídeo MP4'; info.appendChild(tam);
+                const preview = document.createElement('div'); preview.className='drive-preview';
                 const player = document.createElement('video');
-                player.className='drive-player';
                 player.controls=true;
                 player.playsInline=true;
-                player.preload='metadata';
+                player.preload='none';
                 player.setAttribute('aria-label', 'Reprodutor do clipe ' + arq.nome);
                 player.dataset.playerFor=arq.id;
+                if (arq.miniatura) player.poster=arq.miniatura;
                 player.src='/api/google/drive/video/'+encodeURIComponent(arq.id);
-                player.load();
+                preview.appendChild(player);
+                const acoes = document.createElement('div'); acoes.className='drive-acoes';
+                const excluir = document.createElement('button'); excluir.type='button'; excluir.className='drive-excluir'; excluir.textContent='Excluir';
+                excluir.addEventListener('click', async function(){
+                  if (!confirm('Excluir "' + arq.nome + '" do Google Drive? Essa ação não pode ser desfeita.')) return;
+                  excluir.disabled=true; excluir.textContent='Excluindo...';
+                  try {
+                    const resp=await fetch('/api/google/drive/files/'+encodeURIComponent(arq.id), {method:'DELETE', credentials:'same-origin', headers:{'Accept':'application/json'}});
+                    const resultado=await resp.json();
+                    if (!resp.ok || !resultado.ok) throw new Error(resultado.erro || 'Não foi possível excluir o clipe.');
+                    item.remove();
+                    if (!lista.querySelector('.drive-arquivo')) { const vazio=document.createElement('p'); vazio.textContent='Sua Biblioteca está vazia. Os próximos clipes aparecerão aqui.'; lista.appendChild(vazio); }
+                  } catch (erro) { alert(erro.message || 'Erro ao excluir o clipe.'); excluir.disabled=false; excluir.textContent='Excluir'; }
+                });
+                acoes.appendChild(excluir);
                 item.appendChild(info);
-                item.appendChild(player);
+                item.appendChild(preview);
+                item.appendChild(acoes);
                 lista.appendChild(item);
               });
             }
