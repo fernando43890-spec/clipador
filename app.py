@@ -1812,45 +1812,65 @@ HTML = r"""
     .progresso[data-estado="trabalhando"] span { animation: none; width: 100%; opacity: .5; }
   }
 
-  /* ---------- menu principal ---------- */
+  /* ---------- navegação premium / sidebar ---------- */
+  .topbar { position: relative; z-index: 120; }
   .topbar-inner { position: relative; }
-  .menu-toggle {
-    display: inline-flex; flex: none; flex-direction: column; justify-content: center;
-    gap: 5px; width: 46px; height: 46px; padding: 10px;
-    border: 1px solid var(--borda-forte); border-radius: 12px;
-    background: var(--surface); cursor: pointer;
+  .brand { display:flex; align-items:center; gap:12px; min-width:0; line-height:1.15; }
+  .brand-logo { width:54px; height:54px; border-radius:15px; }
+  .brand-copy { display:grid; gap:4px; min-width:0; }
+  .brand-copy strong { color:#f3fff5; font-size:1rem; letter-spacing:.015em; }
+  .brand-copy small { color:#7f9385; font-size:.68rem; letter-spacing:.13em; text-transform:uppercase; font-weight:800; }
+  .menu-toggle { display:inline-flex; flex:none; flex-direction:column; justify-content:center; gap:5px; width:46px; height:46px; padding:11px; border:1px solid rgba(113,230,143,.24); border-radius:13px; background:#101a13; cursor:pointer; box-shadow:0 8px 24px rgba(0,0,0,.22); }
+  .menu-toggle span { display:block; width:100%; height:2px; border-radius:4px; background:#70ed91; transition:transform .22s ease,opacity .18s ease; }
+  .menu-toggle[aria-expanded="true"] span:first-child { transform:translateY(7px) rotate(45deg); }
+  .menu-toggle[aria-expanded="true"] span:nth-child(2) { opacity:0; }
+  .menu-toggle[aria-expanded="true"] span:last-child { transform:translateY(-7px) rotate(-45deg); }
+  .menu-site { display:none; position:fixed; z-index:130; top:0; bottom:0; left:0; width:min(310px,86vw); padding:112px 18px 24px; overflow-y:auto; align-content:start; gap:8px; background:linear-gradient(165deg,#101a13 0%,#080d0a 72%); border-right:1px solid rgba(113,230,143,.22); box-shadow:24px 0 70px rgba(0,0,0,.62); }
+  .menu-site.aberto { display:grid; animation:sidebar-in .22s ease both; }
+  @keyframes sidebar-in { from { opacity:0; transform:translateX(-14px); } to { opacity:1; transform:translateX(0); } }
+  .menu-caption { padding:0 13px 10px; color:#64796a; font-size:.66rem; font-weight:900; letter-spacing:.16em; text-transform:uppercase; }
+  .menu-link { display:flex; align-items:center; gap:13px; width:100%; min-height:49px; padding:0 14px; border:1px solid transparent; border-radius:12px; background:transparent; color:#b8c8bc; font:inherit; font-size:.9rem; font-weight:700; text-align:left; text-decoration:none; cursor:pointer; transition:background .18s ease,color .18s ease,border-color .18s ease,transform .18s ease; }
+  .menu-icon { display:grid; place-items:center; flex:none; width:31px; height:31px; border-radius:9px; background:rgba(111,235,143,.08); color:#76ed96; font-size:1rem; }
+  .menu-link:hover,.menu-link:focus-visible,.menu-link[aria-current="page"] { outline:none; color:#effff2; background:linear-gradient(100deg,rgba(83,220,119,.16),rgba(83,220,119,.045)); border-color:rgba(108,235,140,.18); }
+  .menu-link:hover .menu-icon,.menu-link[aria-current="page"] .menu-icon { background:rgba(94,232,128,.19); }
+  .menu-separator { height:1px; margin:12px 8px; background:linear-gradient(90deg,transparent,rgba(122,167,133,.2),transparent); }
+  .menu-help { margin:12px 4px 0; padding:15px; border:1px solid rgba(111,235,143,.16); border-radius:14px; background:linear-gradient(145deg,rgba(78,180,104,.12),rgba(9,16,11,.4)); }
+  .menu-help strong { display:block; color:#e7f9eb; font-size:.82rem; margin-bottom:5px; }
+  .menu-help span { color:#829789; font-size:.73rem; line-height:1.5; }
+  .menu-feedback { color:#b8c8bc; }
+  .btn-pix { max-width:48px; width:48px; height:46px; justify-content:center; padding:0; border-radius:13px; }
+  .btn-pix span { display:none; }
+  .btn-pix i { font-size:1.2rem; }
+  @media (max-width:899px) {
+    .topbar { padding-top:env(safe-area-inset-top); background:rgba(7,12,9,.94); border-bottom:1px solid rgba(112,230,142,.13); backdrop-filter:blur(16px); -webkit-backdrop-filter:blur(16px); }
+    .topbar-inner { padding:12px 16px; gap:10px; }
+    .brand-logo { width:46px; height:46px; border-radius:13px; }
+    .brand-copy strong { font-size:.9rem; }
+    .brand-copy small { font-size:.59rem; }
+    .menu-toggle { margin-left:auto; order:2; }
+    .btn-pix { order:3; }
+    .menu-site { top:0; padding-top:112px; }
+    .menu-site.aberto::before { content:'NAVEGAÇÃO'; position:absolute; top:84px; left:32px; color:#64796a; font-size:.66rem; font-weight:900; letter-spacing:.16em; }
+    .wrap { padding-top:18px; }
   }
-  .menu-toggle span {
-    display: block; width: 100%; height: 3px; border-radius: 5px;
-    background: var(--verde); transition: transform .2s ease, opacity .2s ease;
+  @media (min-width:900px) {
+    .topbar { position:fixed; inset:0 auto 0 0; width:258px; height:100vh; height:100dvh; padding:0; background:linear-gradient(180deg,#0d1711 0%,#080d0a 100%); border-right:1px solid rgba(112,230,142,.16); box-shadow:14px 0 48px rgba(0,0,0,.28); }
+    .topbar-inner { height:100%; padding:28px 17px 22px; display:flex; flex-direction:column; align-items:stretch; justify-content:flex-start; gap:0; }
+    .brand { padding:5px 8px 28px; border-bottom:1px solid rgba(122,167,133,.15); }
+    .brand-logo { width:58px; height:58px; border-radius:16px; }
+    .brand-copy strong { font-size:1.03rem; }
+    .menu-toggle { display:none; }
+    .menu-site { display:grid; position:static; width:100%; padding:25px 0 0; overflow:visible; gap:8px; border:0; background:transparent; box-shadow:none; animation:none; }
+    .menu-caption { padding-bottom:8px; }
+    .menu-link { min-height:52px; }
+    .menu-separator { margin:16px 8px; }
+    .menu-help { margin-top:auto; }
+    .btn-pix { width:100%; max-width:none; height:auto; min-height:46px; margin-top:auto; justify-content:flex-start; padding:12px 14px; border-radius:12px; }
+    .btn-pix span { display:inline; font-size:.78rem; }
+    .wrap { width:calc(100% - 258px); max-width:1600px; margin:0 0 0 258px; padding:34px clamp(24px,3vw,52px) 48px; }
+    .layout { max-width:1500px; margin:0 auto; gap:24px; }
   }
-  .menu-toggle[aria-expanded="true"] span:first-child { transform: translateY(8px) rotate(45deg); }
-  .menu-toggle[aria-expanded="true"] span:nth-child(2) { opacity: 0; }
-  .menu-toggle[aria-expanded="true"] span:last-child { transform: translateY(-8px) rotate(-45deg); }
-  .menu-site {
-    display: none; position: absolute; z-index: 100; top: calc(100% + 8px); right: 16px;
-    min-width: 215px; padding: 9px; background: #0c120e;
-    border: 1px solid var(--borda-forte); border-radius: 14px;
-    box-shadow: 0 14px 38px rgba(0,0,0,.55);
-  }
-  .menu-site.aberto { display: grid; gap: 4px; }
-  .menu-link {
-    display: block; width: 100%; padding: 12px 14px; border: 0; border-radius: 9px;
-    background: transparent; color: var(--texto); font: inherit; font-weight: 700;
-    text-align: left; text-decoration: none; cursor: pointer;
-  }
-  .menu-link:hover, .menu-link:focus-visible {
-    color: var(--verde); background: rgba(88,232,121,.12);
-  }
-  @media (min-width: 900px) {
-    .menu-toggle { display: none; }
-    .menu-site {
-      display: flex; position: static; align-items: center; gap: 5px;
-      min-width: 0; margin: 0 auto; padding: 0; background: transparent;
-      border: 0; box-shadow: none;
-    }
-    .menu-link { width: auto; white-space: nowrap; padding: 10px 12px; }
-  }
+  @media (prefers-reduced-motion:reduce) { .menu-site.aberto { animation:none; } }
 
 </style>
 </head>
@@ -1859,16 +1879,21 @@ HTML = r"""
     <div class="topbar-inner">
       <a class="brand" href="/" aria-label="Clipador de lives, página inicial">
         <img class="brand-logo" src="/logo.jpg" width="92" height="92" alt="Clipes das Lives" decoding="async" fetchpriority="high">
+        <span class="brand-copy"><strong>CLIPADOR</strong><small>Powered by Kick</small></span>
       </a>
       <button type="button" class="menu-toggle" id="menu-toggle"
               aria-label="Abrir menu" aria-expanded="false" aria-controls="menu-site">
         <span></span><span></span><span></span>
       </button>
       <nav class="menu-site" id="menu-site" aria-label="Menu principal">
-        <a href="#topo" class="menu-link">Início</a>
-        <a href="#clipador" class="menu-link">Clipar live</a>
-        <a href="#lives-titulo" class="menu-link">Lives agora</a>
-        <button type="button" class="menu-link" id="menu-feedback">Feedback</button>
+        <div class="menu-caption">Menu principal</div>
+        <a href="#topo" class="menu-link" aria-current="page"><span class="menu-icon" aria-hidden="true">⌂</span><span>Visão geral</span></a>
+        <a href="#clipador" class="menu-link"><span class="menu-icon" aria-hidden="true">✂</span><span>Criar clipes</span></a>
+        <a href="#lives-titulo" class="menu-link"><span class="menu-icon" aria-hidden="true">◉</span><span>Lives ao vivo</span></a>
+        <div class="menu-separator" aria-hidden="true"></div>
+        <div class="menu-caption">Comunidade</div>
+        <button type="button" class="menu-link menu-feedback" id="menu-feedback"><span class="menu-icon" aria-hidden="true">✉</span><span>Enviar feedback</span></button>
+        <div class="menu-help"><strong>Seu próximo clipe começa aqui</strong><span>Transforme os melhores momentos das lives em conteúdo pronto para compartilhar.</span></div>
       </nav>
       <button type="button" class="btn-pix" id="abrir-pix"><i aria-hidden="true">♥</i><span>Ajude a manter o site no ar</span></button>
     </div>
@@ -2723,7 +2748,11 @@ $('btn-mais').addEventListener('click', maisClipes);
   });
 
   menu.querySelectorAll('a').forEach(function (link) {
-    link.addEventListener('click', fecharMenu);
+    link.addEventListener('click', function () {
+      menu.querySelectorAll('a').forEach(function (item) { item.removeAttribute('aria-current'); });
+      link.setAttribute('aria-current', 'page');
+      fecharMenu();
+    });
   });
 
   $('menu-feedback').addEventListener('click', function () {
