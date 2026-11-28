@@ -1,8 +1,6 @@
 {
   "build": {
-    "builder": "RAILPACK"
-  },
-  "deploy": {
-    "startCommand": "gunicorn app:app --timeout 300 --bind 0.0.0.0:$PORT"
+    "builder": "DOCKERFILE",
+    "dockerfilePath": "Dockerfile"
   }
 }
