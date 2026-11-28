@@ -5766,12 +5766,11 @@ def _responder_pagina(modo="inicio"):
   .biblioteca-passo { max-width:650px; margin:22px auto 0; display:grid; grid-template-columns:repeat(auto-fit,minmax(170px,1fr)); gap:10px; text-align:left; }
   .biblioteca-passo div { border:1px solid var(--borda); border-radius:12px; padding:13px; color:var(--mutado); font-size:.8rem; line-height:1.5; }
   .biblioteca-passo strong { display:block; color:var(--texto); margin-bottom:4px; }
-  .drive-arquivos { max-width:760px; margin:22px auto 0; text-align:left; }
-  .drive-arquivo { display:flex; align-items:center; justify-content:space-between; gap:12px; padding:13px 15px; margin-top:9px; border:1px solid var(--borda); border-radius:12px; background:var(--surface); }
+  .drive-arquivos { max-width:900px; margin:22px auto 0; text-align:left; display:grid; grid-template-columns:repeat(auto-fit,minmax(min(100%,320px),1fr)); gap:16px; }
+  .drive-arquivo { display:flex; flex-direction:column; align-items:stretch; gap:10px; padding:13px; margin:0; min-width:0; border:1px solid var(--borda); border-radius:14px; background:var(--surface); }
   .drive-arquivo strong { display:block; color:var(--texto); overflow-wrap:anywhere; font-size:.9rem; }
   .drive-arquivo small { color:var(--mutado); font-size:.76rem; }
-  .drive-arquivo button { color:#07100a; background:linear-gradient(90deg,#58e879,#a1f3a8); border:0; border-radius:9px; padding:9px 13px; font-weight:850; cursor:pointer; white-space:nowrap; }
-  .drive-player { width:100%; display:block; margin-top:12px; max-height:70vh; background:#000; border-radius:12px; }
+  .drive-player { width:100%; aspect-ratio:16/9; display:block; margin:0; object-fit:contain; max-height:70vh; background:#000; border-radius:10px; }
 '''
         pagina = pagina.replace("</style>", css + "</style>", 1)
         bloco = '''
@@ -5838,18 +5837,18 @@ def _responder_pagina(modo="inicio"):
                 const info = document.createElement('div');
                 const nome = document.createElement('strong'); nome.textContent=arq.nome; info.appendChild(nome);
                 const tam = document.createElement('small'); const bytes=Number(arq.tamanho||0); tam.textContent=bytes ? (bytes/1048576).toFixed(1)+' MB' : 'Vídeo MP4'; info.appendChild(tam);
-                const abrir = document.createElement('button'); abrir.type='button'; abrir.textContent='Assistir';
-                abrir.addEventListener('click', function(){
-                  const existente = lista.querySelector('[data-player-for="'+arq.id+'"]');
-                  if (existente) { existente.remove(); abrir.textContent='Assistir'; return; }
-                  lista.querySelectorAll('.drive-player').forEach(function(v){ v.remove(); });
-                  lista.querySelectorAll('.drive-arquivo button').forEach(function(b){ b.textContent='Assistir'; });
-                  const player = document.createElement('video'); player.className='drive-player'; player.controls=true; player.playsInline=true; player.preload='metadata'; player.dataset.playerFor=arq.id;
-                  player.src='/api/google/drive/video/'+encodeURIComponent(arq.id);
-                  item.insertAdjacentElement('afterend', player); abrir.textContent='Fechar vídeo';
-                  const tentativa = player.play(); if (tentativa && tentativa.catch) tentativa.catch(function(){});
-                });
-                item.appendChild(info); item.appendChild(abrir); lista.appendChild(item);
+                const player = document.createElement('video');
+                player.className='drive-player';
+                player.controls=true;
+                player.playsInline=true;
+                player.preload='metadata';
+                player.setAttribute('aria-label', 'Reprodutor do clipe ' + arq.nome);
+                player.dataset.playerFor=arq.id;
+                player.src='/api/google/drive/video/'+encodeURIComponent(arq.id);
+                player.load();
+                item.appendChild(info);
+                item.appendChild(player);
+                lista.appendChild(item);
               });
             }
           } catch (e) { lista.textContent='Não foi possível carregar os clipes agora. Atualize a página para tentar novamente.'; }
