@@ -4340,7 +4340,9 @@ def gravar(job_id, url, minutos, seg=SEG, formato="original"):
             saida = os.path.join(pasta, "clipe_%03d.mp4" % convertidos)
             frase = ""
             if formato_efetivo(formato, canal_slug) == "vertical_webcam":  # só esse layout tem faixa com frase
-                frase = frase_de_arquivo_local(entrada, pasta)  # fala mais impactante do trecho ("" se não houver)
+                frase, motivo = frase_de_arquivo_local(entrada, pasta)  # fala mais impactante do trecho
+                if not frase:
+                    notas.append("Trecho %d sem frase: %s" % (i + 1, motivo))
             ok, nota = converter_vertical(entrada, saida, formato, canal_slug, convertidos, frase)
             _remover_arquivo(entrada)
             if ok:
@@ -4670,10 +4672,10 @@ def _pontuar_fala_streamer(texto):
 
 def frase_de_arquivo_local(entrada, pasta):
     """Transcreve o áudio de um arquivo local (trecho já gravado de uma live ao vivo) com whisper.cpp
-    e devolve a fala mais impactante em maiúsculas. Devolve "" se o Whisper não estiver instalado,
-    se não houver fala aproveitável ou se der qualquer erro (o clipe sai sem frase, sem falhar)."""
+    e devolve (frase, motivo): a fala mais impactante em maiúsculas, ou ("", motivo) se o Whisper não estiver
+    instalado, não houver fala aproveitável ou der erro (o clipe sai sem frase, sem falhar)."""
     if not WHISPER_CPP_MODELO or not os.path.isfile(WHISPER_CPP_MODELO):
-        return ""
+        return "", "modelo do Whisper não encontrado em %s (instale-o no servidor ou ajuste CLIPADOR_WHISPER_MODELO)" % WHISPER_CPP_MODELO
     fd, audio_path = tempfile.mkstemp(prefix="fala_", suffix=".wav", dir=pasta)
     os.close(fd)
     prefixo_json = os.path.join(pasta, "transcricao_" + secrets.token_hex(5))
@@ -4683,13 +4685,13 @@ def frase_de_arquivo_local(entrada, pasta):
                      "-c:a", "pcm_s16le", audio_path]
         r = subprocess.run(cmd_audio, capture_output=True, text=True, timeout=120)
         if r.returncode != 0 or not os.path.exists(audio_path) or os.path.getsize(audio_path) < 1000:
-            return ""
+            return "", "não consegui extrair o áudio do trecho"
         with VAGAS_WHISPER:
             r = subprocess.run([WHISPER_CPP_BIN, "-m", WHISPER_CPP_MODELO, "-f", audio_path,
                                 "-l", "pt", "-oj", "-of", prefixo_json, "-nt", "-np"],
                                capture_output=True, text=True, timeout=180)
         if r.returncode != 0 or not os.path.isfile(json_path):
-            return ""
+            return "", "o Whisper falhou: %s" % (resumo_erro(r.stderr, r.returncode, 200) or "sem saída")
         with open(json_path, "r", encoding="utf-8") as arq:
             dados = json.load(arq)
         candidatos = []
@@ -4699,14 +4701,14 @@ def frase_de_arquivo_local(entrada, pasta):
             if score > 0:
                 candidatos.append((score, texto))
         if not candidatos:
-            return ""
+            return "", "o Whisper rodou, mas não achou fala aproveitável neste trecho"
         frase = max(candidatos, key=lambda x: x[0])[1]
         if len(frase) > 100:
             frase = frase[:97].rsplit(" ", 1)[0] + "..."
-        return frase.upper()
+        return frase.upper(), ""
     except Exception as exc:
         log.warning("Transcrição do trecho ao vivo indisponível: %s", exc)
-        return ""
+        return "", "erro na transcrição: %s" % exc
     finally:
         _remover_arquivo(audio_path)
         _remover_arquivo(json_path)
