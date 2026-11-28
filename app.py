@@ -57,7 +57,7 @@ from urllib.error import HTTPError
 from urllib.parse import quote, urljoin, urlparse
 from urllib.request import HTTPRedirectHandler, Request, build_opener, urlopen
 
-from flask import Flask, Response, g, jsonify, request, send_file, session
+from flask import Flask, Response, g, jsonify, redirect, request, send_file, session
 
 try:
     from curl_cffi import requests as curl_requests  # passa melhor na Cloudflare
@@ -5338,6 +5338,158 @@ def api_auth_logout():
     return jsonify({"ok": True})
 
 
+
+# ============================== GOOGLE DRIVE (OAUTH) ==============================
+# Credenciais privadas ficam somente no Railway. Nunca enviar GOOGLE_CLIENT_SECRET
+# ou SUPABASE_SERVICE_ROLE_KEY ao navegador.
+GOOGLE_CLIENT_ID = os.environ.get("GOOGLE_CLIENT_ID", "").strip()
+GOOGLE_CLIENT_SECRET = os.environ.get("GOOGLE_CLIENT_SECRET", "").strip()
+GOOGLE_REDIRECT_URI = os.environ.get("GOOGLE_REDIRECT_URI", "").strip()
+SUPABASE_SERVICE_ROLE_KEY = os.environ.get("SUPABASE_SERVICE_ROLE_KEY", "").strip()
+GOOGLE_DRIVE_SCOPE = "https://www.googleapis.com/auth/drive.file https://www.googleapis.com/auth/userinfo.email"
+
+
+def _google_callback_uri():
+    return GOOGLE_REDIRECT_URI or (request.url_root.rstrip("/") + "/google/drive/callback")
+
+
+def _google_config_ok():
+    return bool(GOOGLE_CLIENT_ID and GOOGLE_CLIENT_SECRET and SUPABASE_URL and SUPABASE_SERVICE_ROLE_KEY)
+
+
+def _criptografar_token_drive(token):
+    # Fernet fornece criptografia autenticada. A chave é derivada de um segredo
+    # estável configurado pelo administrador no Railway.
+    try:
+        from cryptography.fernet import Fernet
+    except ImportError:
+        raise RuntimeError("Falta instalar a dependência cryptography no requirements.txt.")
+    segredo = os.environ.get("CLIPADOR_SECRET_KEY", "").strip()
+    if len(segredo) < 32:
+        raise RuntimeError("Configure CLIPADOR_SECRET_KEY no Railway com um segredo forte e estável.")
+    chave = base64.urlsafe_b64encode(hashlib.sha256(segredo.encode("utf-8")).digest())
+    return Fernet(chave).encrypt(token.encode("utf-8")).decode("ascii")
+
+
+def _supabase_drive_request(method, path, payload=None):
+    if not SUPABASE_SERVICE_ROLE_KEY:
+        raise RuntimeError("Configure SUPABASE_SERVICE_ROLE_KEY no Railway.")
+    url = SUPABASE_URL + "/rest/v1/" + path
+    corpo = json.dumps(payload).encode("utf-8") if payload is not None else None
+    req = Request(url, data=corpo, method=method, headers={
+        "apikey": SUPABASE_SERVICE_ROLE_KEY,
+        "Authorization": "Bearer " + SUPABASE_SERVICE_ROLE_KEY,
+        "Content-Type": "application/json",
+        "Accept": "application/json",
+        "Prefer": "resolution=merge-duplicates,return=minimal",
+    })
+    try:
+        with urlopen(req, timeout=25) as resp:
+            return resp.read(65536)
+    except HTTPError as exc:
+        detalhe = exc.read(4096).decode("utf-8", "replace")
+        log.error("Supabase Drive HTTP %s: %s", exc.code, detalhe[:500])
+        raise RuntimeError("Não foi possível salvar a conexão segura do Google Drive.")
+
+
+def _google_post_form(url, campos):
+    corpo = __import__("urllib.parse", fromlist=["urlencode"]).urlencode(campos).encode("utf-8")
+    req = Request(url, data=corpo, headers={"Content-Type": "application/x-www-form-urlencoded", "Accept": "application/json"})
+    try:
+        with urlopen(req, timeout=25) as resp:
+            return json.loads(resp.read(65536).decode("utf-8"))
+    except HTTPError as exc:
+        detalhe = exc.read(4096).decode("utf-8", "replace")
+        log.warning("Google OAuth HTTP %s: %s", exc.code, detalhe[:500])
+        raise RuntimeError("O Google não concluiu a autorização. Confira o cliente OAuth e tente novamente.")
+
+
+@app.route("/google/drive/connect")
+def google_drive_connect():
+    usuario = _auth_usuario_atual()
+    if not usuario:
+        return redirect("/conta?proxima=/biblioteca")
+    if not _google_config_ok():
+        return Response("<h2>Configuração do Google Drive pendente</h2><p>O administrador precisa configurar as variáveis privadas no Railway.</p><p><a href='/biblioteca'>Voltar</a></p>", status=503, mimetype="text/html")
+    estado = secrets.token_urlsafe(32)
+    session["google_drive_oauth_state"] = estado
+    session["google_drive_oauth_user"] = usuario["id"]
+    params = {
+        "client_id": GOOGLE_CLIENT_ID,
+        "redirect_uri": _google_callback_uri(),
+        "response_type": "code",
+        "scope": GOOGLE_DRIVE_SCOPE,
+        "access_type": "offline",
+        "prompt": "consent",
+        "include_granted_scopes": "true",
+        "state": estado,
+    }
+    from urllib.parse import urlencode
+    return redirect("https://accounts.google.com/o/oauth2/v2/auth?" + urlencode(params))
+
+
+@app.route("/google/drive/callback")
+def google_drive_callback():
+    esperado = session.pop("google_drive_oauth_state", None)
+    user_id = session.pop("google_drive_oauth_user", None)
+    recebido = request.args.get("state", "")
+    if not esperado or not user_id or not recebido or not secrets.compare_digest(esperado, recebido):
+        return redirect("/biblioteca?drive=erro_estado")
+    if request.args.get("error"):
+        return redirect("/biblioteca?drive=cancelado")
+    codigo = request.args.get("code", "")
+    if not codigo or not _google_config_ok():
+        return redirect("/biblioteca?drive=erro_config")
+    try:
+        tokens = _google_post_form("https://oauth2.googleapis.com/token", {
+            "code": codigo,
+            "client_id": GOOGLE_CLIENT_ID,
+            "client_secret": GOOGLE_CLIENT_SECRET,
+            "redirect_uri": _google_callback_uri(),
+            "grant_type": "authorization_code",
+        })
+        refresh = tokens.get("refresh_token")
+        access = tokens.get("access_token")
+        if not refresh or not access:
+            raise RuntimeError("O Google não enviou refresh token. Tente conectar novamente e aceite as permissões.")
+        req = Request("https://www.googleapis.com/oauth2/v2/userinfo", headers={"Authorization": "Bearer " + access, "Accept": "application/json"})
+        with urlopen(req, timeout=20) as resp:
+            perfil = json.loads(resp.read(65536).decode("utf-8"))
+        email_google = str(perfil.get("email") or "")[:254]
+        criptografado = _criptografar_token_drive(refresh)
+        escopos = str(tokens.get("scope") or GOOGLE_DRIVE_SCOPE).split()
+        agora = datetime.now(timezone.utc).isoformat()
+        # Upsert feito exclusivamente pelo backend usando service_role; RLS permanece ligada.
+        _supabase_drive_request("POST", "google_drive_connections?on_conflict=user_id", {
+            "user_id": user_id,
+            "google_email": email_google,
+            "encrypted_refresh_token": criptografado,
+            "granted_scopes": escopos,
+            "updated_at": agora,
+        })
+        return redirect("/biblioteca?drive=conectado")
+    except Exception as exc:
+        log.exception("Falha ao conectar Google Drive")
+        # Não exibimos tokens nem detalhes internos ao usuário.
+        return redirect("/biblioteca?drive=erro_conexao")
+
+
+@app.route("/api/google/drive/status")
+def api_google_drive_status():
+    usuario = _auth_usuario_atual()
+    if not usuario:
+        return jsonify({"autenticado": False, "conectado": False}), 401
+    if not SUPABASE_SERVICE_ROLE_KEY:
+        return jsonify({"autenticado": True, "conectado": False, "configurado": False})
+    try:
+        from urllib.parse import quote as _q
+        dados = _supabase_drive_request("GET", "google_drive_connections?user_id=eq." + _q(usuario["id"]) + "&select=google_email")
+        linhas = json.loads(dados.decode("utf-8")) if dados else []
+        return jsonify({"autenticado": True, "conectado": bool(linhas), "email": (linhas[0].get("google_email") if linhas else None)})
+    except Exception:
+        log.exception("Falha ao consultar status do Google Drive")
+        return jsonify({"autenticado": True, "conectado": False, "erro": "Não foi possível consultar a conexão."}), 502
+
 def _responder_pagina(modo="inicio"):
     g.nonce = secrets.token_urlsafe(16)
     pagina = PAGINA.replace("__NONCE__", g.nonce).replace("__OGIMG__", request.url_root + "logo.jpg")
@@ -5370,13 +5522,13 @@ def _responder_pagina(modo="inicio"):
     <section class="biblioteca-pagina" aria-labelledby="biblioteca-titulo">
       <div class="biblioteca-topo">
         <div><h1 id="biblioteca-titulo">Minha Biblioteca</h1><p class="biblioteca-sub">Seus clipes guardados na sua própria nuvem.</p></div>
-        <div class="biblioteca-status"><i aria-hidden="true"></i> Google Drive ainda não conectado</div>
+        <div class="biblioteca-status" id="drive-status"><i aria-hidden="true"></i> Verificando Google Drive...</div>
       </div>
       <div class="biblioteca-vazio">
         <div class="biblioteca-icone" aria-hidden="true">▣</div>
         <h2>Sua biblioteca vai ficar aqui</h2>
         <p>Depois de conectar o Google Drive, os clipes enviados para sua conta aparecerão nesta página. Você poderá assistir, baixar ou abrir cada vídeo diretamente no Drive.</p>
-        <p><strong>A conexão ainda precisa ser configurada.</strong> Primeiro vamos concluir o login dos usuários e a autorização segura do Google. Não vamos pedir nem guardar a senha Google.</p>
+        <p id="drive-mensagem"><strong>Conecte seu Google Drive</strong> para preparar sua biblioteca particular. O Clipador não recebe sua senha Google.</p><p><a id="drive-conectar" href="/google/drive/connect" style="display:inline-block;padding:13px 20px;border-radius:11px;background:linear-gradient(90deg,#58e879,#a1f3a8);color:#07100a;font-weight:850;text-decoration:none">Conectar Google Drive</a></p>
         <div class="biblioteca-passo">
           <div><strong>1. Conectar uma vez</strong>Você autoriza o Clipador a acessar a pasta de clipes no seu Drive.</div>
           <div><strong>2. Envio automático</strong>Cada vídeo finalizado é enviado para sua nuvem.</div>
@@ -5407,6 +5559,24 @@ def _responder_pagina(modo="inicio"):
       link.setAttribute('aria-label', 'Entrar ou criar conta');
     }
   } catch (_) { /* Se a API estiver indisponível, mantém o link padrão. */ }
+  const ds = document.getElementById('drive-status');
+  if (ds) {
+    try {
+      const dr = await fetch('/api/google/drive/status', {credentials:'same-origin', cache:'no-store'});
+      const dd = await dr.json();
+      if (!dd.autenticado) {
+        ds.innerHTML = '<i aria-hidden="true"></i> Entre na sua conta para conectar';
+        const b = document.getElementById('drive-conectar'); if (b) b.href='/conta?proxima=/biblioteca';
+      } else if (dd.conectado) {
+        ds.innerHTML = '<i aria-hidden="true" style="background:#58e879"></i> Google Drive conectado';
+        const m = document.getElementById('drive-mensagem'); if (m) m.textContent='Drive conectado: ' + (dd.email || 'sua conta Google') + '. O envio automático dos clipes ainda será integrado.';
+        const b = document.getElementById('drive-conectar'); if (b) { b.textContent='Reconectar Google Drive'; }
+      } else {
+        ds.innerHTML = '<i aria-hidden="true"></i> Google Drive ainda não conectado';
+        if (dd.configurado === false) { const m=document.getElementById('drive-mensagem'); if(m) m.textContent='A configuração do Google Drive ainda está pendente no servidor.'; }
+      }
+    } catch (_) { ds.textContent='Não foi possível verificar o Google Drive'; }
+  }
 })();
 </script>'''
     pagina = pagina.replace("</body>", script_sessao.replace("__NONCE__", g.nonce) + "\n</body>", 1)
