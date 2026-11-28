@@ -5653,6 +5653,62 @@ def _enviar_clipe_drive(job_id, caminho, numero):
         return False
 
 
+@app.route("/api/google/drive/video/<file_id>", methods=["GET", "HEAD"])
+@limitar("drive_video", 120)
+def api_google_drive_video(file_id):
+    """Reproduz no próprio site um vídeo da pasta privada do usuário, com suporte a HTTP Range."""
+    usuario = _auth_usuario_atual()
+    if not usuario:
+        return jsonify({"erro": "Entre na sua conta para assistir."}), 401
+    if not re.fullmatch(r"[A-Za-z0-9_-]{10,200}", file_id or ""):
+        return "Arquivo inválido", 404
+    try:
+        access = _google_drive_token_usuario(usuario["id"])
+        pasta_id = _google_drive_pasta(access)
+        from urllib.parse import urlencode
+        meta_url = "https://www.googleapis.com/drive/v3/files/" + quote(file_id, safe="") + "?" + urlencode({"fields": "id,name,mimeType,size,parents,trashed"})
+        meta = _google_drive_json(access, "GET", meta_url)
+        if meta.get("trashed") or meta.get("mimeType") != "video/mp4" or pasta_id not in (meta.get("parents") or []):
+            return "Arquivo não encontrado", 404
+        headers = {"Authorization": "Bearer " + access, "Accept": "video/mp4"}
+        faixa = request.headers.get("Range")
+        if faixa:
+            headers["Range"] = faixa
+        req = Request("https://www.googleapis.com/drive/v3/files/" + quote(file_id, safe="") + "?alt=media", headers=headers)
+        upstream = urlopen(req, timeout=60)
+        status = getattr(upstream, "status", 200)
+        response_headers = {
+            "Content-Type": "video/mp4",
+            "Accept-Ranges": upstream.headers.get("Accept-Ranges", "bytes"),
+            "Cache-Control": "private, no-store",
+            "X-Content-Type-Options": "nosniff",
+        }
+        for nome in ("Content-Length", "Content-Range"):
+            valor = upstream.headers.get(nome)
+            if valor:
+                response_headers[nome] = valor
+        if request.method == "HEAD":
+            upstream.close()
+            return Response(status=status, headers=response_headers)
+        def transmitir():
+            try:
+                while True:
+                    bloco = upstream.read(1024 * 1024)
+                    if not bloco:
+                        break
+                    yield bloco
+            finally:
+                upstream.close()
+        return Response(transmitir(), status=status, headers=response_headers, direct_passthrough=True)
+    except HTTPError as exc:
+        detalhe = exc.read(1000).decode("utf-8", "replace")
+        log.warning("Falha ao reproduzir vídeo do Drive (HTTP %s): %s", exc.code, detalhe[:300])
+        return "Não foi possível carregar este vídeo do Google Drive", 502
+    except Exception:
+        log.exception("Falha ao reproduzir vídeo do Drive na Biblioteca")
+        return "Não foi possível reproduzir este vídeo agora", 502
+
+
 @app.route("/api/google/drive/files")
 def api_google_drive_files():
     usuario = _auth_usuario_atual()
@@ -5714,7 +5770,8 @@ def _responder_pagina(modo="inicio"):
   .drive-arquivo { display:flex; align-items:center; justify-content:space-between; gap:12px; padding:13px 15px; margin-top:9px; border:1px solid var(--borda); border-radius:12px; background:var(--surface); }
   .drive-arquivo strong { display:block; color:var(--texto); overflow-wrap:anywhere; font-size:.9rem; }
   .drive-arquivo small { color:var(--mutado); font-size:.76rem; }
-  .drive-arquivo a { color:#72e991; font-weight:800; text-decoration:none; white-space:nowrap; }
+  .drive-arquivo button { color:#07100a; background:linear-gradient(90deg,#58e879,#a1f3a8); border:0; border-radius:9px; padding:9px 13px; font-weight:850; cursor:pointer; white-space:nowrap; }
+  .drive-player { width:100%; display:block; margin-top:12px; max-height:70vh; background:#000; border-radius:12px; }
 '''
         pagina = pagina.replace("</style>", css + "</style>", 1)
         bloco = '''
@@ -5781,7 +5838,17 @@ def _responder_pagina(modo="inicio"):
                 const info = document.createElement('div');
                 const nome = document.createElement('strong'); nome.textContent=arq.nome; info.appendChild(nome);
                 const tam = document.createElement('small'); const bytes=Number(arq.tamanho||0); tam.textContent=bytes ? (bytes/1048576).toFixed(1)+' MB' : 'Vídeo MP4'; info.appendChild(tam);
-                const abrir = document.createElement('a'); abrir.href=arq.link; abrir.target='_blank'; abrir.rel='noopener noreferrer'; abrir.textContent='Abrir';
+                const abrir = document.createElement('button'); abrir.type='button'; abrir.textContent='Assistir';
+                abrir.addEventListener('click', function(){
+                  const existente = lista.querySelector('[data-player-for="'+arq.id+'"]');
+                  if (existente) { existente.remove(); abrir.textContent='Assistir'; return; }
+                  lista.querySelectorAll('.drive-player').forEach(function(v){ v.remove(); });
+                  lista.querySelectorAll('.drive-arquivo button').forEach(function(b){ b.textContent='Assistir'; });
+                  const player = document.createElement('video'); player.className='drive-player'; player.controls=true; player.playsInline=true; player.preload='metadata'; player.dataset.playerFor=arq.id;
+                  player.src='/api/google/drive/video/'+encodeURIComponent(arq.id);
+                  item.insertAdjacentElement('afterend', player); abrir.textContent='Fechar vídeo';
+                  const tentativa = player.play(); if (tentativa && tentativa.catch) tentativa.catch(function(){});
+                });
                 item.appendChild(info); item.appendChild(abrir); lista.appendChild(item);
               });
             }
