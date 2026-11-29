@@ -1,4 +1,4 @@
-"""Clipador de lives - Kick (somente Kick).
+"""Clipador de lives - Kick e TikTok LIVE.
 
 Desenvolvimento:
     pip install -r requirements.txt
@@ -110,6 +110,7 @@ ARQ_FEEDBACK = os.path.join(DADOS, "feedback.jsonl")
 FEEDBACK_MAX_BYTES = 5 * 1024 * 1024                        # a caixa de feedbacks para de aceitar acima disso
 
 HOSTS_KICK = {"kick.com", "kzl.ink"}
+HOSTS_TIKTOK = {"tiktok.com"}
 HOSTS_ENCURTADOR = {"kzl.ink"}          # só estes são resolvidos; o destino final TEM de ser kick.com
 ESTADOS_FINAIS = ("fim", "erro")
 FORMATOS = ("original", "vertical_blur", "vertical_webcam")
@@ -1902,8 +1903,10 @@ HTML = r"""
       <nav class="menu-site" id="menu-site" aria-label="Menu principal">
         <div class="menu-caption">Menu principal</div>
         <a href="/" class="menu-link" aria-current="page"><span class="menu-icon" aria-hidden="true">⌂</span><span>Visão geral</span></a>
-        <a href="/#clipador" class="menu-link"><span class="menu-icon" aria-hidden="true">✂</span><span>Criar clipes</span></a>
-        <a href="/lives" class="menu-link"><span class="menu-icon" aria-hidden="true">◉</span><span>Lives ao vivo</span></a>
+        <div class="menu-caption">Clipar por plataforma</div>
+        <button type="button" class="menu-link" id="menu-clipar-kick" aria-current="page"><span class="menu-icon" aria-hidden="true">✂</span><span>Clipar Kick</span></button>
+        <button type="button" class="menu-link" id="menu-clipar-tiktok"><span class="menu-icon" aria-hidden="true">♪</span><span>Clipar TikTok</span></button>
+        <a href="/lives" class="menu-link"><span class="menu-icon" aria-hidden="true">◉</span><span>Lives ao vivo na Kick</span></a>
         <a href="/biblioteca" class="menu-link"><span class="menu-icon" aria-hidden="true">▣</span><span>Minha Biblioteca</span></a>
         <a href="/conta" class="menu-link" id="menu-conta"><span class="menu-icon" aria-hidden="true">♙</span><span>Entrar / Criar conta</span></a>
         <div class="menu-separator" aria-hidden="true"></div>
@@ -1920,14 +1923,22 @@ HTML = r"""
       <div class="col col-form">
         <section class="hero-card" id="clipador">
           <h1 class="hero-titulo">Transforme lives em clipes de 1 minuto</h1>
-          <p class="hero-sub">Corte trechos marcantes de transmissões da <strong>Kick</strong> de forma fácil e rápida. Funciona com lives ao vivo e com lives antigas (melhores momentos).</p>
+          <p class="hero-sub">Corte trechos marcantes de lives da <strong>Kick</strong> e do <strong>TikTok</strong> de forma fácil e rápida. Lives antigas continuam disponíveis na Kick.</p>
 
-          <div class="campo">
-            <label for="url">Link da live ou vídeo</label>
-            <input id="url" type="url" inputmode="url" autocomplete="off" autocapitalize="none" spellcheck="false" placeholder="https://kick.com/canal">
+          <div class="campo" hidden aria-hidden="true">
+            <label for="plataforma">Plataforma</label>
+            <select id="plataforma">
+              <option value="kick" selected>Kick</option>
+              <option value="tiktok">TikTok LIVE</option>
+            </select>
           </div>
 
           <div class="campo">
+            <label for="url" id="url-label">Link da live ou vídeo</label>
+            <input id="url" type="text" inputmode="url" autocomplete="off" autocapitalize="none" spellcheck="false" placeholder="https://kick.com/canal">
+          </div>
+
+          <div class="campo" id="grupo-modo">
             <label for="modo">O que você quer clipar?</label>
             <select id="modo">
               <option value="ao_vivo" selected>Live ao vivo</option>
@@ -1991,7 +2002,7 @@ HTML = r"""
         <div class="caixa oculto" id="status-box">
           <div class="status-topo"><span class="rotulo" id="status-rotulo" data-estado="ocioso">Aguardando</span></div>
           <div class="progresso" id="progresso" data-estado="ocioso" role="progressbar" aria-label="Andamento"><span></span></div>
-          <div id="status" role="status" aria-live="polite" data-estado="ocioso">Cole um link de uma live da Kick para começar.</div>
+          <div id="status" role="status" aria-live="polite" data-estado="ocioso">Escolha a plataforma e informe o canal para começar.</div>
         </div>
 
         <div class="caixa vazio oculto" id="vazio">
@@ -2247,10 +2258,13 @@ $('feedback-form').addEventListener('submit', async function (e) {
 function plataforma(url) {
   try {
     const u = new URL(url);
-    const host = u.hostname.replace(/^www\./, '');
+    const host = u.hostname.replace(/^www\./, '').toLowerCase();
     const partes = u.pathname.split('/').filter(Boolean);
     if (host === 'kick.com' && partes[0] && RE_SLUG.test(partes[0])) {
       return {nome: 'Kick', canal: partes[0], embed: 'https://player.kick.com/' + partes[0] + '?autoplay=true'};
+    }
+    if (host === 'tiktok.com' && partes[0] && /^@[A-Za-z0-9._]{2,24}$/.test(partes[0])) {
+      return {nome: 'TikTok LIVE', canal: partes[0].slice(1), embed: ''};
     }
   } catch (e) {}
   return null;
@@ -2261,22 +2275,42 @@ function atualizarStatusPreview() {
   const txt = $('plat-status');
   const ponto = document.querySelector('#card-live .ponto');
   if (!txt || !ponto) { return; }
-  const off = !!p && estadoCanal[p.canal] === 'offline';
-  txt.textContent = off ? 'OFFLINE' : 'AO VIVO';
+  const tiktok = $('plataforma').value === 'tiktok';
+  const off = !tiktok && !!p && estadoCanal[p.canal] === 'offline';
+  txt.textContent = tiktok ? 'VERIFICAR AO INICIAR' : (off ? 'OFFLINE' : 'AO VIVO');
   ponto.classList.toggle('off', off);
 }
 
 let ultimoEmbed = '';
 function mostrarPreview() {
-  const p = plataforma($('url').value.trim());
   const card = $('card-live');
-  if (!p) {
+  const tiktok = $('plataforma').value === 'tiktok';
+  if (tiktok) {
+    const valor = $('url').value.trim().replace(/^@/, '');
+    const valido = /^[A-Za-z0-9._]{2,24}$/.test(valor) || /^https?:\/\/(www\.)?tiktok\.com\/@[A-Za-z0-9._]{2,24}(\/live)?\/?$/i.test(valor);
+    if (!valido) { card.style.display = 'none'; return; }
+    card.style.display = 'block';
+    $('plat-nome').textContent = 'TikTok LIVE';
+    $('player').style.display = 'none';
+    $('player').src = 'about:blank';
+    $('plat-status').textContent = 'VERIFICAR AO INICIAR';
+    const aviso = card.querySelector('.player-aviso');
+    if (aviso) aviso.textContent = 'A live será verificada quando você iniciar a captura.';
+    document.querySelector('#card-live .ponto').classList.remove('off');
+    ultimoEmbed = '';
+    return;
+  }
+  const p = plataforma($('url').value.trim());
+  if (!p || !p.embed) {
     card.style.display = 'none';
     $('player').src = 'about:blank';
     ultimoEmbed = '';
     return;
   }
   card.style.display = 'block';
+  $('player').style.display = 'block';
+  const aviso = card.querySelector('.player-aviso');
+  if (aviso) aviso.textContent = 'Se o vídeo não aparecer, a gravação ainda pode funcionar.';
   $('plat-nome').textContent = p.nome;
   if (p.embed !== ultimoEmbed) {
     $('player').src = p.embed;
@@ -2284,6 +2318,16 @@ function mostrarPreview() {
   }
   atualizarStatusPreview();
 }
+function atualizarPlataformaUI() {
+  const tiktok = $('plataforma').value === 'tiktok';
+  $('grupo-modo').style.display = tiktok ? 'none' : 'block';
+  $('url-label').textContent = tiktok ? 'Usuário do TikTok ou link da live' : 'Link da live ou vídeo';
+  $('url').placeholder = tiktok ? '@usuario ou https://www.tiktok.com/@usuario/live' : 'https://kick.com/canal';
+  if (tiktok) $('modo').value = 'ao_vivo';
+  trocarModo();
+  mostrarPreview();
+}
+$('plataforma').addEventListener('change', atualizarPlataformaUI);
 $('url').addEventListener('input', mostrarPreview);
 $('url').addEventListener('keydown', function (e) {
   if (e.key === 'Enter' && !$('btn-gravar').disabled) { e.preventDefault(); iniciar(); }
@@ -2500,10 +2544,11 @@ document.addEventListener('visibilitychange', function () { if (!document.hidden
 
 // ---------- formulário ----------
 function trocarModo() {
-  const vod = $('modo').value === 'vod';
+  const tiktok = $('plataforma').value === 'tiktok';
+  const vod = !tiktok && $('modo').value === 'vod';
   $('grupo-qtd').style.display = vod ? 'block' : 'none';
   $('grupo-min').style.display = vod ? 'none' : 'block';
-  $('btn-gravar').textContent = vod ? 'Achar melhores momentos' : 'Cortar meu vídeo';
+  $('btn-gravar').textContent = vod ? 'Achar melhores momentos' : (tiktok ? 'Verificar live e cortar' : 'Cortar meu vídeo');
 }
 $('modo').addEventListener('change', trocarModo);
 $('formato').addEventListener('change', function () { $('fmt-cel').dataset.fmt = this.value; });
@@ -2556,8 +2601,9 @@ async function iniciar() {
   resetarResultados();
   definirStatus('Iniciando...', 'trabalhando');
 
-  const vod = $('modo').value === 'vod';
-  const base = {url: url, seg: $('seg').value, formato: $('formato').value};
+  const plataformaSelecionada = $('plataforma').value;
+  const vod = plataformaSelecionada !== 'tiktok' && $('modo').value === 'vod';
+  const base = {url: url, plataforma: plataformaSelecionada, seg: $('seg').value, formato: $('formato').value};
   const corpo = vod ? Object.assign(base, {qtd: $('qtd').value}) : Object.assign(base, {min: lerMinutos()});
   const res = await postar(vod ? '/iniciar_vod' : '/iniciar', corpo);
   if (!res.ok || !res.data.id) {
@@ -2772,6 +2818,34 @@ $('btn-mais').addEventListener('click', maisClipes);
       fecharMenu();
     });
   });
+
+  function selecionarPlataforma(nome) {
+    const seletor = $('plataforma');
+    if (!seletor) return;
+    seletor.value = nome;
+    atualizarPlataformaUI();
+    $('url').value = '';
+    $('card-live').style.display = 'none';
+    $('player').src = 'about:blank';
+    $('lista').replaceChildren();
+    $('lista').style.display = 'none';
+    $('mais').style.display = 'none';
+    $('vazio').style.display = 'grid';
+    $('status-box').style.display = 'none';
+    $('url').placeholder = nome === 'tiktok'
+      ? '@usuario ou https://www.tiktok.com/@usuario/live'
+      : 'https://kick.com/canal';
+    const kick = $('menu-clipar-kick');
+    const tiktok = $('menu-clipar-tiktok');
+    if (kick) { if (nome === 'kick') kick.setAttribute('aria-current', 'page'); else kick.removeAttribute('aria-current'); }
+    if (tiktok) { if (nome === 'tiktok') tiktok.setAttribute('aria-current', 'page'); else tiktok.removeAttribute('aria-current'); }
+    fecharMenu();
+    $('clipador').scrollIntoView({behavior: 'smooth', block: 'start'});
+    window.setTimeout(function () { $('url').focus({preventScroll: true}); }, 250);
+  }
+
+  $('menu-clipar-kick').addEventListener('click', function () { selecionarPlataforma('kick'); });
+  $('menu-clipar-tiktok').addEventListener('click', function () { selecionarPlataforma('tiktok'); });
 
   $('menu-feedback').addEventListener('click', function () {
     fecharMenu();
@@ -3111,6 +3185,31 @@ def normalizar_url_kick(url):
             _ENCURTADOS[url] = (resultado, agora + 600)
     return resultado
 
+
+def normalizar_url_tiktok(valor):
+    """Aceita @usuario, usuario ou link público de uma live do TikTok."""
+    valor = (valor or "").strip()
+    if not valor or len(valor) > 300:
+        return ""
+    if valor.startswith("@"): 
+        usuario = valor[1:]
+    elif "://" not in valor and "/" not in valor:
+        usuario = valor
+    else:
+        try:
+            u = urlparse(valor)
+            host = _host_limpo(u)
+            if u.scheme not in ("http", "https") or host not in HOSTS_TIKTOK or u.username or u.password or u.port not in (None, 80, 443):
+                return ""
+            m = re.fullmatch(r"/@([A-Za-z0-9._]{2,24})(?:/live)?/?", u.path, re.I)
+            if not m:
+                return ""
+            usuario = m.group(1)
+        except ValueError:
+            return ""
+    if not re.fullmatch(r"[A-Za-z0-9._]{2,24}", usuario or ""):
+        return ""
+    return "https://www.tiktok.com/@%s/live" % usuario
 
 
 def slug_da_url(url):
@@ -3511,7 +3610,10 @@ def _loop_limpeza():
 # ============================== YT-DLP / FFMPEG ==============================
 
 def extrair_stream(url):
-    cmd_json = ["yt-dlp", "--no-warnings", "--no-playlist", "-j", "-f", "best[height<=720]/best", "--", url]
+    host = _host_limpo(urlparse(url))
+    # Em lives do TikTok, FLV costuma ser mais estável que algumas playlists HLS que retornam 404.
+    ordenacao = ["-S", "ext:flv"] if host in HOSTS_TIKTOK else []
+    cmd_json = ["yt-dlp", "--no-warnings", "--no-playlist", *ordenacao, "-j", "-f", "best[height<=720]/best", "--", url]
     r = subprocess.run(cmd_json, capture_output=True, text=True, timeout=90)
     if r.returncode == 0 and r.stdout.strip():
         for linha in r.stdout.strip().splitlines():
@@ -3523,7 +3625,7 @@ def extrair_stream(url):
             except json.JSONDecodeError:
                 continue
 
-    cmd_url = ["yt-dlp", "--no-warnings", "--no-playlist", "-g", "-f", "best[height<=720]/best", "--", url]
+    cmd_url = ["yt-dlp", "--no-warnings", "--no-playlist", *ordenacao, "-g", "-f", "best[height<=720]/best", "--", url]
     r2 = subprocess.run(cmd_url, capture_output=True, text=True, timeout=90)
     links = [l.strip() for l in r2.stdout.strip().splitlines() if l.strip().startswith("http")]
     if links:
@@ -4348,8 +4450,11 @@ def gravar(job_id, url, minutos, seg=SEG, formato="original"):
         return
 
     if not stream:
-        atualizar_job(job_id, estado="erro", msg="O yt-dlp não conseguiu o link da live.",
-                      diag=erro_yt or "sem mensagem")
+        if _host_limpo(urlparse(url)) in HOSTS_TIKTOK:
+            mensagem = "Não encontrei uma live ativa nesse @. Confira se a pessoa está ao vivo e tente novamente."
+        else:
+            mensagem = "O yt-dlp não conseguiu o link da live."
+        atualizar_job(job_id, estado="erro", msg=mensagem, diag=erro_yt or "sem mensagem")
         return
 
     user_agent, extra_headers = cabecalhos_ffmpeg(headers)
@@ -6215,9 +6320,17 @@ def admin_estatisticas():
 def iniciar():
     dados = request.get_json(silent=True)
     dados = dados if isinstance(dados, dict) else {}
-    url = normalizar_url_kick(str(dados.get("url", "")))
-    if not url:
-        return jsonify({"id": "", "erro": "Use um link da Kick (kick.com). Se for um link encurtado e não funcionar, cole o link direto do canal."}), 400
+    plataforma = str(dados.get("plataforma", "kick")).strip().lower()
+    if plataforma == "tiktok":
+        url = normalizar_url_tiktok(str(dados.get("url", "")))
+        if not url:
+            return jsonify({"id": "", "erro": "Informe um @usuário válido ou um link de live do TikTok."}), 400
+    elif plataforma == "kick":
+        url = normalizar_url_kick(str(dados.get("url", "")))
+        if not url:
+            return jsonify({"id": "", "erro": "Use um link da Kick (kick.com). Se for um link encurtado e não funcionar, cole o link direto do canal."}), 400
+    else:
+        return jsonify({"id": "", "erro": "Plataforma não reconhecida."}), 400
 
     minutos = ler_numero(dados.get("min", 5), 5.0, float)
     minutos = float(max(1, min(int(round(minutos)), MAX_CAPTURA_MIN)))   # minutos inteiros: 1 min = 1 clipe de 60 s
