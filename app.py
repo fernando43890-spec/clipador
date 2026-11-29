@@ -2392,12 +2392,8 @@ function atualizarPlataformaUI() {
     : 'Cole o link de uma live da Kick, escolha como cortar e toque em cortar.';
   if (tiktok) {
     $('modo').value = 'ao_vivo';
-    carregarMpegts().then(function () {
-      if (tiktokStatus) tiktokStatus.textContent = 'Player pronto. Informe o perfil e toque em “Assistir live”.';
-    }).catch(function () {
-      if (tiktokStatus) tiktokStatus.textContent = 'Não foi possível carregar o player. Confira sua conexão e tente novamente.';
-    });
-  } else if (typeof pararPreviewTikTok === 'function' && tiktokPlayer) {
+    if (tiktokStatus) tiktokStatus.textContent = 'Player HLS pronto. Informe o perfil e toque em “Assistir live”.';
+  } else if (typeof pararPreviewTikTok === 'function' && tiktokHlsToken) {
     pararPreviewTikTok();
   }
   trocarModo();
@@ -2409,9 +2405,10 @@ $('url').addEventListener('keydown', function (e) {
   if (e.key === 'Enter' && !$('btn-gravar').disabled) { e.preventDefault(); iniciar(); }
 });
 
-// ---------- player de TikTok LIVE (stream FLV pelo servidor) ----------
-let tiktokMpegtsPromise = null;
-let tiktokPlayer = null;
+// ---------- player de TikTok LIVE (HLS compatível com Safari/iPhone) ----------
+let tiktokHls = null;
+let tiktokHlsToken = null;
+let tiktokHlsPromise = null;
 const tiktokVideo = $('tiktok-live-video');
 const tiktokStatus = $('tiktok-live-status');
 const tiktokNonce = document.currentScript ? document.currentScript.nonce : '';
@@ -2423,21 +2420,30 @@ function usuarioTikTokAtual() {
   return m ? m[1] : '';
 }
 
-function carregarMpegts() {
-  if (window.mpegts) return Promise.resolve(window.mpegts);
-  if (tiktokMpegtsPromise) return tiktokMpegtsPromise;
-  tiktokMpegtsPromise = new Promise(function(resolve, reject) {
+function carregarHlsJs() {
+  if (window.Hls) return Promise.resolve(window.Hls);
+  if (tiktokHlsPromise) return tiktokHlsPromise;
+  tiktokHlsPromise = new Promise(function(resolve, reject) {
     const script = document.createElement('script');
-    script.src = 'https://cdn.jsdelivr.net/npm/mpegts.js@1.7.3/dist/mpegts.min.js';
+    script.src = 'https://cdn.jsdelivr.net/npm/hls.js@1.5.18/dist/hls.min.js';
     if (tiktokNonce) script.nonce = tiktokNonce;
-    script.onload = function() {
-      if (window.mpegts) resolve(window.mpegts);
-      else reject(new Error('A biblioteca do player não carregou.'));
-    };
-    script.onerror = function() { reject(new Error('Não consegui carregar o player de vídeo.')); };
+    script.onload = function() { window.Hls ? resolve(window.Hls) : reject(new Error('A biblioteca HLS não carregou.')); };
+    script.onerror = function() { reject(new Error('Não consegui carregar o player HLS.')); };
     document.head.appendChild(script);
   });
-  return tiktokMpegtsPromise;
+  return tiktokHlsPromise;
+}
+
+async function encerrarHlsTikTok() {
+  if (tiktokHls) { try { tiktokHls.destroy(); } catch (_) {} tiktokHls = null; }
+  tiktokVideo.pause();
+  tiktokVideo.removeAttribute('src');
+  tiktokVideo.load();
+  const token = tiktokHlsToken;
+  tiktokHlsToken = null;
+  if (token) {
+    try { await fetch('/api/tiktok/hls/' + encodeURIComponent(token) + '/stop', {method:'POST', keepalive:true}); } catch (_) {}
+  }
 }
 
 async function iniciarPreviewTikTok() {
@@ -2449,54 +2455,50 @@ async function iniciarPreviewTikTok() {
   }
   $('tiktok-live-nome').textContent = '@' + usuario;
   $('tiktok-live-play').disabled = true;
-  tiktokStatus.textContent = 'Preparando o player e localizando a transmissão...';
+  tiktokStatus.textContent = 'Preparando a transmissão em HLS para este aparelho...';
   try {
-    const mpegts = await carregarMpegts();
-    if (!mpegts.isSupported()) throw new Error('Este navegador não oferece suporte à reprodução FLV. Precisaremos ativar a alternativa HLS para este aparelho.');
-    if (tiktokPlayer) {
-      try { tiktokPlayer.pause(); tiktokPlayer.unload(); tiktokPlayer.detachMediaElement(); tiktokPlayer.destroy(); } catch (_) {}
-      tiktokPlayer = null;
+    await encerrarHlsTikTok();
+    const resposta = await fetch('/api/tiktok/hls?usuario=' + encodeURIComponent(usuario), {cache:'no-store'});
+    const dados = await resposta.json();
+    if (!resposta.ok) throw new Error(dados.erro || 'Não foi possível preparar a live.');
+    tiktokHlsToken = dados.token;
+    const url = dados.playlist;
+    if (tiktokVideo.canPlayType('application/vnd.apple.mpegurl')) {
+      tiktokVideo.src = url;
+    } else {
+      const Hls = await carregarHlsJs();
+      if (!Hls.isSupported()) throw new Error('Este navegador não oferece suporte a HLS.');
+      tiktokHls = new Hls({liveSyncDurationCount:3, lowLatencyMode:false, backBufferLength:15});
+      tiktokHls.loadSource(url);
+      tiktokHls.attachMedia(tiktokVideo);
+      tiktokHls.on(Hls.Events.ERROR, function(_event, data) {
+        if (data && data.fatal) tiktokStatus.textContent = 'A transmissão foi interrompida. Confira se a live continua ativa e tente novamente.';
+      });
     }
-    tiktokVideo.pause();
-    tiktokVideo.removeAttribute('src');
-    tiktokVideo.load();
-    tiktokPlayer = mpegts.createPlayer({
-      type: 'flv', isLive: true,
-      url: '/api/tiktok/stream?usuario=' + encodeURIComponent(usuario)
-    }, {
-      enableWorker: false,
-      lazyLoad: false,
-      liveBufferLatencyChasing: true,
-      liveBufferLatencyMaxLatency: 3,
-      liveBufferLatencyMinRemain: 0.5
+    await new Promise(function(resolve, reject) {
+      const timer = setTimeout(function(){ reject(new Error('A live demorou para iniciar. Tente novamente.')); }, 25000);
+      tiktokVideo.addEventListener('playing', function() { clearTimeout(timer); resolve(); }, {once:true});
+      tiktokVideo.addEventListener('error', function() { clearTimeout(timer); reject(new Error('O navegador não conseguiu reproduzir esta transmissão.')); }, {once:true});
+      const tentativa = tiktokVideo.play();
+      if (tentativa && tentativa.catch) tentativa.catch(function(e){ clearTimeout(timer); reject(new Error('Toque em Assistir live para liberar o áudio e a reprodução.')); });
     });
-    tiktokPlayer.attachMediaElement(tiktokVideo);
-    tiktokPlayer.on(mpegts.Events.ERROR, function(_tipo, detalhe) {
-      tiktokStatus.textContent = 'A reprodução foi interrompida. Verifique se a live continua ao vivo e tente novamente.';
-    });
-    tiktokPlayer.load();
-    await tiktokVideo.play();
-    tiktokStatus.textContent = 'Reproduzindo @' + usuario + '. Você pode iniciar o corte acima; a live continuará tocando.';
+    tiktokStatus.textContent = 'Reproduzindo @' + usuario + '. Você pode iniciar o corte; a live continuará tocando.';
   } catch (erro) {
     tiktokStatus.textContent = erro && erro.message ? erro.message : 'Não foi possível iniciar a reprodução desta live.';
+    await encerrarHlsTikTok();
   } finally {
     $('tiktok-live-play').disabled = false;
   }
 }
 
 function pararPreviewTikTok() {
-  if (tiktokPlayer) {
-    try { tiktokPlayer.pause(); tiktokPlayer.unload(); tiktokPlayer.detachMediaElement(); tiktokPlayer.destroy(); } catch (_) {}
-    tiktokPlayer = null;
-  }
-  tiktokVideo.pause();
-  tiktokVideo.removeAttribute('src');
-  tiktokVideo.load();
+  encerrarHlsTikTok();
   tiktokStatus.textContent = 'Reprodução parada.';
 }
 
 $('tiktok-live-play').addEventListener('click', iniciarPreviewTikTok);
 $('tiktok-live-stop').addEventListener('click', pararPreviewTikTok);
+window.addEventListener('pagehide', function() { if (tiktokHlsToken) encerrarHlsTikTok(); });
 
 // ---------- lives agora ----------
 function embedDe(c) { return 'https://player.kick.com/' + c.canal + '?autoplay=true'; }
@@ -3067,6 +3069,8 @@ JOBS_LOCK = threading.Lock()
 VAGAS = threading.BoundedSemaphore(MAX_SIMULTANEOS)           # análise de VOD e cortes
 VAGAS_CAPTURA = threading.BoundedSemaphore(MAX_CAPTURAS)      # captura ao vivo (copia o vídeo, quase não usa CPU)
 VAGAS_PREVIEW_TIKTOK = threading.BoundedSemaphore(1)           # uma prévia por vez para preservar threads e banda do servidor
+PREVIEWS_TIKTOK_HLS = {}
+PREVIEWS_TIKTOK_HLS_LOCK = threading.Lock()
 VAGAS_WHISPER = threading.BoundedSemaphore(1)                   # uma transcrição por vez (o Whisper pesa)
 VAGAS_VERTICAL = threading.BoundedSemaphore(MAX_VERTICAL)     # cada reencode para vertical, um de cada vez
 
@@ -6217,91 +6221,145 @@ def _atualizar_lives():
         _LIVES_CACHE["ate"] = time.time() + (30 if ok else 10)
 
 
-@app.route("/api/tiktok/stream")
-@limitar("tiktok_stream", 12, 60)
-def api_tiktok_stream():
-    """Resolve uma LIVE pública do TikTok e retransmite o FLV para o player do próprio site.
+def _encerrar_preview_hls(token):
+    with PREVIEWS_TIKTOK_HLS_LOCK:
+        item = PREVIEWS_TIKTOK_HLS.pop(token, None)
+    if not item:
+        return False
+    processo = item.get("processo")
+    try:
+        if processo and processo.poll() is None:
+            processo.terminate()
+            try:
+                processo.wait(timeout=3)
+            except subprocess.TimeoutExpired:
+                processo.kill()
+                processo.wait(timeout=2)
+    except Exception:
+        pass
+    try:
+        shutil.rmtree(item.get("diretorio", ""), ignore_errors=True)
+    except Exception:
+        pass
+    try:
+        VAGAS_PREVIEW_TIKTOK.release()
+    except ValueError:
+        pass
+    return True
 
-    O navegador não acessa diretamente o CDN do TikTok (CORS/headers); o servidor faz a ponte.
-    O perfil é validado antes de chamar yt-dlp, evitando aceitar URLs arbitrárias.
-    """
+
+@app.route("/api/tiktok/hls")
+@limitar("tiktok_hls", 8, 60)
+def api_tiktok_hls_iniciar():
+    """Converte o sinal público da LIVE para HLS em arquivos temporários, compatível com Safari/iOS."""
     perfil = normalizar_url_tiktok(request.args.get("usuario", ""))
     if not perfil:
         return jsonify({"erro": "Informe um @usuário válido do TikTok."}), 400
     if not VAGAS_PREVIEW_TIKTOK.acquire(blocking=False):
-        return jsonify({"erro": "O limite de prévias simultâneas foi atingido. Tente novamente em instantes."}), 429
+        return jsonify({"erro": "Já existe uma prévia TikTok em execução. Pare a outra e tente novamente."}), 429
+    token = secrets.token_urlsafe(18)
+    diretorio = tempfile.mkdtemp(prefix="clipador-tiktok-hls-")
     try:
         stream_url, cabecalhos, erro = extrair_stream(perfil)
-    except FileNotFoundError:
-        VAGAS_PREVIEW_TIKTOK.release()
-        return jsonify({"erro": "O yt-dlp não está instalado no servidor."}), 503
-    except subprocess.TimeoutExpired:
-        VAGAS_PREVIEW_TIKTOK.release()
-        return jsonify({"erro": "A busca da transmissão demorou demais. Tente novamente."}), 504
-    except Exception as exc:
-        VAGAS_PREVIEW_TIKTOK.release()
-        log.warning("falha ao resolver prévia TikTok: %s", str(exc)[:220])
-        return jsonify({"erro": "Não consegui localizar a transmissão do TikTok."}), 502
-    if not stream_url:
-        VAGAS_PREVIEW_TIKTOK.release()
-        return jsonify({"erro": "Não encontrei uma LIVE pública ativa nesse perfil. Confirme se está ao vivo e tente novamente.",
-                        "detalhe": (erro or "")[-240:]}), 404
-    try:
+        if not stream_url:
+            raise RuntimeError("Não encontrei uma LIVE pública ativa nesse perfil. Confirme se está ao vivo e tente novamente.")
         parsed = urlparse(stream_url)
         if parsed.scheme != "https" or not parsed.hostname or parsed.username or parsed.password:
-            VAGAS_PREVIEW_TIKTOK.release()
-            return jsonify({"erro": "O TikTok retornou um endereço de transmissão inválido."}), 502
+            raise RuntimeError("O TikTok retornou um endereço de transmissão inválido.")
         headers = {str(k): str(v) for k, v in (cabecalhos or {}).items()
                    if str(k).lower() in ("user-agent", "referer", "origin", "accept", "accept-language")}
         user_agent, extra_headers = cabecalhos_ffmpeg(headers)
-        # O FFmpeg já é usado pelo clipador para ler exatamente este sinal. Aqui ele só
-        # remuxa (sem reencodar) para FLV, formato que o player do navegador consegue ler.
+        playlist = os.path.join(diretorio, "index.m3u8")
+        segmentos = os.path.join(diretorio, "segmento_%05d.ts")
         cmd = ["ffmpeg", "-nostdin", "-hide_banner", "-loglevel", "error",
                "-user_agent", user_agent, *extra_headers,
                "-protocol_whitelist", PROTOCOLOS, "-rw_timeout", "20000000",
-               "-i", stream_url, "-c", "copy", "-flvflags", "no_duration_filesize",
-               "-f", "flv", "pipe:1"]
-        processo = subprocess.Popen(cmd, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, bufsize=0)
+               "-i", stream_url, "-map", "0:v:0?", "-map", "0:a:0?", "-c", "copy",
+               "-f", "hls", "-hls_time", "4", "-hls_list_size", "6",
+               "-hls_flags", "delete_segments+append_list+omit_endlist+independent_segments",
+               "-hls_segment_filename", segmentos, playlist]
+        processo = subprocess.Popen(cmd, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+        limite = time.time() + 22
+        while time.time() < limite and not os.path.exists(playlist):
+            if processo.poll() is not None:
+                raise RuntimeError("O FFmpeg não conseguiu preparar o vídeo da live.")
+            time.sleep(0.25)
+        if not os.path.exists(playlist):
+            raise RuntimeError("A transmissão demorou para preparar o vídeo. Tente novamente.")
+        with PREVIEWS_TIKTOK_HLS_LOCK:
+            PREVIEWS_TIKTOK_HLS[token] = {"processo": processo, "diretorio": diretorio, "criado": time.time()}
+        return jsonify({"token": token, "playlist": "/api/tiktok/hls/" + token + "/index.m3u8"})
     except FileNotFoundError:
+        shutil.rmtree(diretorio, ignore_errors=True)
         VAGAS_PREVIEW_TIKTOK.release()
-        return jsonify({"erro": "O FFmpeg não está instalado no servidor."}), 503
+        return jsonify({"erro": "O FFmpeg ou yt-dlp não está instalado no servidor."}), 503
+    except subprocess.TimeoutExpired:
+        shutil.rmtree(diretorio, ignore_errors=True)
+        VAGAS_PREVIEW_TIKTOK.release()
+        return jsonify({"erro": "A busca da transmissão demorou demais. Tente novamente."}), 504
     except Exception as exc:
-        VAGAS_PREVIEW_TIKTOK.release()
-        log.warning("falha ao iniciar proxy de stream TikTok: %s", str(exc)[:220])
-        return jsonify({"erro": "Não consegui abrir o sinal de vídeo do TikTok."}), 502
-
-    def transmitir_tiktok():
+        log.warning("falha ao preparar HLS TikTok: %s", str(exc)[:220])
         try:
-            while True:
-                bloco = processo.stdout.read(64 * 1024)
-                if not bloco:
-                    break
-                yield bloco
-        except (BrokenPipeError, ConnectionResetError, GeneratorExit):
-            return
-        except Exception as exc:
-            log.debug("stream TikTok encerrado: %s", str(exc)[:160])
-        finally:
-            try:
-                if processo.poll() is None:
-                    processo.terminate()
-                    try:
-                        processo.wait(timeout=3)
-                    except subprocess.TimeoutExpired:
-                        processo.kill()
-                        processo.wait(timeout=2)
-                if processo.stdout:
-                    processo.stdout.close()
-            except Exception:
-                pass
-            finally:
-                VAGAS_PREVIEW_TIKTOK.release()
+            if 'processo' in locals() and processo.poll() is None:
+                processo.terminate()
+        except Exception:
+            pass
+        shutil.rmtree(diretorio, ignore_errors=True)
+        VAGAS_PREVIEW_TIKTOK.release()
+        return jsonify({"erro": str(exc)[:240] or "Não consegui preparar a transmissão."}), 502
 
-    resposta = Response(transmitir_tiktok(), mimetype="video/x-flv", direct_passthrough=True)
-    resposta.headers["Cache-Control"] = "no-store, no-cache, must-revalidate"
-    resposta.headers["X-Accel-Buffering"] = "no"
-    resposta.headers["Access-Control-Allow-Origin"] = request.host_url.rstrip("/")
-    return resposta
+
+@app.route("/api/tiktok/hls/<token>/index.m3u8")
+def api_tiktok_hls_playlist(token):
+    if not re.fullmatch(r"[A-Za-z0-9_-]{20,40}", token):
+        return "", 404
+    with PREVIEWS_TIKTOK_HLS_LOCK:
+        item = PREVIEWS_TIKTOK_HLS.get(token)
+    if not item:
+        return "Prévia encerrada.", 410
+    caminho = os.path.join(item["diretorio"], "index.m3u8")
+    try:
+        with open(caminho, "r", encoding="utf-8") as arquivo:
+            conteudo = arquivo.read()
+    except OSError:
+        return "Aguardando segmentos da live.", 503
+    base = "/api/tiktok/hls/" + token + "/"
+    linhas = []
+    for linha in conteudo.splitlines():
+        if linha and not linha.startswith("#"):
+            nome = os.path.basename(linha.strip())
+            if not re.fullmatch(r"segmento_[0-9]{5}\.ts", nome):
+                return "", 502
+            linha = base + nome
+        linhas.append(linha)
+    resp = Response("\n".join(linhas) + "\n", mimetype="application/vnd.apple.mpegurl")
+    resp.headers["Cache-Control"] = "no-store, no-cache, must-revalidate"
+    resp.headers["Access-Control-Allow-Origin"] = request.host_url.rstrip("/")
+    return resp
+
+
+@app.route("/api/tiktok/hls/<token>/<segmento>")
+def api_tiktok_hls_segmento(token, segmento):
+    if not re.fullmatch(r"[A-Za-z0-9_-]{20,40}", token) or not re.fullmatch(r"segmento_[0-9]{5}\.ts", segmento):
+        return "", 404
+    with PREVIEWS_TIKTOK_HLS_LOCK:
+        item = PREVIEWS_TIKTOK_HLS.get(token)
+    if not item:
+        return "Prévia encerrada.", 410
+    caminho = os.path.join(item["diretorio"], segmento)
+    if not os.path.isfile(caminho):
+        return "Segmento ainda não disponível.", 404
+    resp = send_file(caminho, mimetype="video/mp2t", conditional=True, max_age=2)
+    resp.headers["Cache-Control"] = "public, max-age=2"
+    return resp
+
+
+@app.route("/api/tiktok/hls/<token>/stop", methods=["POST"])
+def api_tiktok_hls_parar(token):
+    if not re.fullmatch(r"[A-Za-z0-9_-]{20,40}", token):
+        return jsonify({"ok": False}), 404
+    _encerrar_preview_hls(token)
+    return jsonify({"ok": True})
 
 
 @app.route("/api/lives")
