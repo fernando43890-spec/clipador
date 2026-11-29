@@ -6324,12 +6324,16 @@ def api_tiktok_hls_iniciar():
                "-c:v", "libx264", "-preset", "veryfast", "-tune", "zerolatency",
                "-pix_fmt", "yuv420p", "-color_range", "tv",
                "-profile:v", "main", "-level", "3.1", "-r", "30",
-               "-g", "60", "-keyint_min", "60", "-sc_threshold", "0",
+               "-g", "120", "-keyint_min", "120", "-sc_threshold", "0",
+               # Alinha os pontos de corte HLS com quadros-chave a cada 4 segundos.
+               "-force_key_frames", "expr:gte(t,n_forced*4)",
                "-b:v", "2200k", "-maxrate", "2500k", "-bufsize", "4400k",
                "-c:a", "aac", "-b:a", "128k", "-ar", "44100", "-ac", "2",
                "-max_muxing_queue_size", "1024", "-avoid_negative_ts", "make_zero",
-               "-f", "hls", "-hls_time", "2", "-hls_list_size", "8",
-               "-hls_flags", "delete_segments+append_list+omit_endlist+independent_segments",
+               "-f", "hls", "-hls_time", "4", "-hls_list_size", "10",
+               # Não anunciar independent_segments: alguns encoders/fontes podem
+               # produzir um corte que não começa exatamente em um IDR.
+               "-hls_flags", "delete_segments+append_list+omit_endlist",
                "-hls_segment_filename", segmentos, playlist]
         # Guardamos o stderr para diagnosticar encerramentos do FFmpeg no Railway.
         log_ffmpeg = os.path.join(diretorio, "ffmpeg-preview.log")
