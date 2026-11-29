@@ -1952,6 +1952,14 @@ HTML = r"""
   .tiktok-perfil-nome { min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; font-weight:800; font-size:.82rem; }
   .tiktok-perfil-status { color:var(--mutado); font-size:.7rem; }
   .tiktok-perfil-card button { width:100%; min-height:36px; border:1px solid rgba(37,244,238,.38); border-radius:9px; background:linear-gradient(100deg,#25f4ee,#fe2c55); color:#09090f; font-weight:800; cursor:pointer; }
+  .tiktok-perfil-avatar { position:relative; overflow:hidden; }
+  .tiktok-perfil-avatar img { position:absolute; inset:0; width:100%; height:100%; object-fit:cover; }
+  .tiktok-perfil-thumb { display:none; position:relative; width:100%; aspect-ratio:16/9; border-radius:9px; overflow:hidden; background:#000; }
+  .tiktok-perfil-thumb img { width:100%; height:100%; object-fit:cover; display:block; }
+  .tiktok-perfil-thumb b { position:absolute; left:6px; top:6px; padding:2px 7px; border-radius:6px; background:#fe2c55; color:#fff; font-size:.62rem; letter-spacing:.04em; }
+  .tiktok-perfil-card[data-status="online"] .tiktok-perfil-thumb.tem { display:block; }
+  .tiktok-previa-bloco { display:none; }
+  .tiktok-previa-bloco.ativo { display:block; }
   .tiktok-perfil-card.selecionado { border-color:#25f4ee; box-shadow:0 0 0 1px rgba(37,244,238,.24),0 0 18px rgba(254,44,85,.14); }
   body.modo-tiktok .tiktok-live-actions button.sec { flex:0 0 auto; }
 
@@ -2112,8 +2120,7 @@ HTML = r"""
     </section>
 
     <section class="lives-sec tiktok-only" id="tiktok-lives-sec" aria-labelledby="tiktok-lives-titulo">
-      <h2 class="lives-titulo" id="tiktok-lives-titulo">Perfis TikTok acompanhados</h2>
-      <div class="tiktok-perfis-grid" id="tiktok-perfis-grid" aria-label="Perfis TikTok cadastrados"></div>
+      <div class="tiktok-previa-bloco" id="tiktok-previa-bloco">
       <h2 class="lives-titulo">Prévia da live selecionada</h2>
       <article class="tiktok-live-card">
         <div class="live-info" style="margin-bottom:10px">
@@ -2129,8 +2136,11 @@ HTML = r"""
         <div class="tiktok-live-actions">
           <button type="button" class="sec" id="tiktok-live-som">Ativar som</button>
         </div>
-        <p id="tiktok-live-status" role="status" aria-live="polite">Escolha um dos perfis acima. A prévia tentará iniciar automaticamente, sem som.</p>
+        <p id="tiktok-live-status" role="status" aria-live="polite">Escolha um dos perfis abaixo. A prévia tentará iniciar automaticamente, sem som.</p>
       </article>
+      </div>
+      <h2 class="lives-titulo" id="tiktok-lives-titulo">Perfis TikTok acompanhados</h2>
+      <div class="tiktok-perfis-grid" id="tiktok-perfis-grid" aria-label="Perfis TikTok cadastrados"></div>
     </section>
 
     <p class="aviso">Use apenas com autorização do streamer ou nas suas próprias lives.</p>
@@ -2408,8 +2418,23 @@ function mostrarPreview() {
   }
   atualizarStatusPreview();
 }
+const FORMATOS_KICK = [['original','Horizontal'], ['vertical_blur','Vertical (desfocado)'], ['vertical_webcam','Vertical com webcam']];
+let formatoKickGuardado = 'original';
+function ajustarFormatosPlataforma(tiktok) {
+  const sel = $('formato'); if (!sel) return;
+  const soTiktok = sel.options.length === 1 && sel.options[0].value === 'vertical_blur';
+  if (tiktok && !soTiktok) {
+    formatoKickGuardado = sel.value;
+    sel.replaceChildren(new Option('Vertical (desfocado)', 'vertical_blur'));
+  } else if (!tiktok && soTiktok) {
+    sel.replaceChildren.apply(sel, FORMATOS_KICK.map(function(f) { return new Option(f[1], f[0]); }));
+    sel.value = formatoKickGuardado;
+  }
+  $('fmt-cel').dataset.fmt = sel.value;
+}
 function atualizarPlataformaUI() {
   const tiktok = $('plataforma').value === 'tiktok';
+  ajustarFormatosPlataforma(tiktok);
   document.body.classList.toggle('modo-tiktok', tiktok);
   document.body.classList.toggle('modo-kick', !tiktok);
   $('grupo-modo').style.display = tiktok ? 'none' : 'block';
@@ -2443,6 +2468,7 @@ $('url').addEventListener('keydown', function (e) {
 const PERFIS_TIKTOK = /*__PERFIS_TIKTOK__*/ [];
 const tiktokPerfisGrid = $('tiktok-perfis-grid');
 let tiktokPerfilSelecionado = '';
+let tiktokAutoPrevia = false;
 const tiktokPerfilCards = Object.create(null);
 function fmtViewersTikTok(n) {
   if (typeof n !== 'number' || !Number.isFinite(n) || n < 0) return 'Público indisponível';
@@ -2455,7 +2481,19 @@ function montarPerfisTikTok() {
     const card = el('article', 'tiktok-perfil-card');
     card.dataset.usuario = perfil.usuario;
     const topo = el('div', 'tiktok-perfil-topo');
-    topo.appendChild(el('span', 'tiktok-perfil-avatar', inicial(perfil.nome)));
+    const avatar = el('span', 'tiktok-perfil-avatar', inicial(perfil.nome));
+    const foto = document.createElement('img');
+    foto.alt = ''; foto.loading = 'lazy'; foto.decoding = 'async';
+    foto.addEventListener('error', function() { foto.remove(); });      // sem foto: continua a letra
+    foto.src = '/api/tiktok/imagem/foto/' + encodeURIComponent(perfil.usuario);
+    avatar.appendChild(foto);
+    topo.appendChild(avatar);
+    const miniatura = el('div', 'tiktok-perfil-thumb');
+    const imgLive = document.createElement('img');
+    imgLive.alt = 'Prévia da live de @' + perfil.nome; imgLive.decoding = 'async';
+    imgLive.addEventListener('error', function() { miniatura.classList.remove('tem'); });
+    miniatura.appendChild(imgLive);
+    miniatura.appendChild(el('b', '', 'AO VIVO'));
     const dados = el('div', '');
     dados.appendChild(el('div', 'tiktok-perfil-nome', '@' + perfil.nome));
     const status = el('div', 'tiktok-perfil-status', 'Verificando transmissão...');
@@ -2466,6 +2504,7 @@ function montarPerfisTikTok() {
     botao.type = 'button'; botao.disabled = true;
     botao.addEventListener('click', function() {
       if (card.dataset.status !== 'online') return;
+      const automatico = tiktokAutoPrevia && !tiktokPerfilSelecionado;
       tiktokPerfilSelecionado = perfil.usuario;
       tiktokPerfisGrid.querySelectorAll('.tiktok-perfil-card').forEach(function(item) {
         item.classList.toggle('selecionado', item.dataset.usuario === perfil.usuario);
@@ -2473,14 +2512,15 @@ function montarPerfisTikTok() {
       $('plataforma').value = 'tiktok';
       $('url').value = 'https://www.tiktok.com/@' + perfil.usuario;
       atualizarPlataformaUI();
+      $('tiktok-previa-bloco').classList.add('ativo');
       $('tiktok-live-nome').textContent = '@' + perfil.usuario;
       $('tiktok-live-status').textContent = 'Conectando à live de @' + perfil.usuario + '...';
       iniciarPreviewTikTok();
-      $('tiktok-lives-sec').scrollIntoView({behavior:'smooth', block:'start'});
+      if (!automatico) $('tiktok-lives-sec').scrollIntoView({behavior:'smooth', block:'start'});
     });
-    card.appendChild(topo); card.appendChild(publico); card.appendChild(botao);
+    card.appendChild(topo); card.appendChild(miniatura); card.appendChild(publico); card.appendChild(botao);
     tiktokPerfisGrid.appendChild(card);
-    tiktokPerfilCards[perfil.usuario] = {card:card, status:status, publico:publico, botao:botao, perfil:perfil};
+    tiktokPerfilCards[perfil.usuario] = {card:card, status:status, publico:publico, botao:botao, perfil:perfil, miniatura:miniatura, imgLive:imgLive};
   });
 }
 function atualizarCardsTikTok(lista) {
@@ -2499,9 +2539,30 @@ function atualizarCardsTikTok(lista) {
     refs.status.textContent = item.status === 'online' ? '🔴 AO VIVO' : item.status === 'offline' ? '⚫ Offline' : 'Status indisponível';
     refs.publico.textContent = item.status === 'online' ? fmtViewersTikTok(item.viewers) : '—';
     refs.botao.disabled = item.status !== 'online';
+    if (item.status === 'online' && item.thumb) {
+      refs.imgLive.src = '/api/tiktok/imagem/live/' + encodeURIComponent(item.usuario) + '?t=' + Math.floor(Date.now() / 60000);
+      refs.miniatura.classList.add('tem');
+    } else {
+      refs.miniatura.classList.remove('tem');
+    }
     refs.botao.textContent = item.status === 'online' ? '▶ Assistir e clipar' : item.status === 'offline' ? 'Live offline' : 'Aguardando verificação';
     tiktokPerfisGrid.appendChild(refs.card);
   });
+  // O card da prévia só existe enquanto há alguém online, uma prévia tocando ou um perfil escolhido.
+  const alguemOnline = lista.some(function(i) { return i.status === 'online'; });
+  const bloco = $('tiktok-previa-bloco');
+  if (bloco) bloco.classList.toggle('ativo', alguemOnline || !!tiktokHlsToken || tiktokPreviewIniciando || !!tiktokPerfilSelecionado);
+  // Prévia automática: se ninguém foi escolhido e nada está tocando, abre o perfil online com mais viewers.
+  // Só no modo TikTok, com a aba visível, e uma única vez (não briga com a escolha manual da pessoa).
+  if (!tiktokAutoPrevia && !tiktokPerfilSelecionado && !tiktokHlsToken && !tiktokPreviewIniciando
+      && !document.hidden && document.body.classList.contains('modo-tiktok')) {
+    const melhor = lista.find(function(i) { return i.status === 'online'; });
+    const refsMelhor = melhor && tiktokPerfilCards[melhor.usuario];
+    if (refsMelhor && !refsMelhor.botao.disabled) {
+      tiktokAutoPrevia = true;
+      refsMelhor.botao.click();
+    }
+  }
 }
 async function atualizarStatusPerfisTikTok() {
   if (document.hidden || !PERFIS_TIKTOK.length) return;
@@ -2568,6 +2629,7 @@ async function iniciarPreviewTikTok() {
     return;
   }
   tiktokPreviewIniciando = true;
+  $('tiktok-previa-bloco').classList.add('ativo');
   $('tiktok-live-nome').textContent = '@' + usuario;
   tiktokVideo.autoplay = true;
   tiktokVideo.playsInline = true;
@@ -2971,7 +3033,7 @@ function resetarResultados() {
   lista.style.display = 'none';
   lista.replaceChildren();
   $('mais').style.display = 'none';
-  $('vazio').style.display = 'grid';
+  $('vazio').style.display = 'none';
 }
 
 async function iniciar() {
@@ -2996,7 +3058,7 @@ async function iniciar() {
     iniciarPreviewTikTok();
   }
   const vod = plataformaSelecionada !== 'tiktok' && $('modo').value === 'vod';
-  const base = {url: url, plataforma: plataformaSelecionada, seg: $('seg').value, formato: $('formato').value};
+  const base = {url: url, plataforma: plataformaSelecionada, seg: $('seg').value, formato: plataformaSelecionada === 'tiktok' ? 'vertical_blur' : $('formato').value};
   const corpo = vod ? Object.assign(base, {qtd: $('qtd').value}) : Object.assign(base, {min: lerMinutos()});
   const res = await postar(vod ? '/iniciar_vod' : '/iniciar', corpo);
   if (!res.ok || !res.data.id) {
@@ -3098,7 +3160,7 @@ function atualizarListaClipes(clipesQtd, jobId, info) {
   const lista = $('lista');
   if (clipesQtd <= 0) {
     lista.style.display = 'none';
-    $('vazio').style.display = 'grid';
+    $('vazio').style.display = 'none';
     return;
   }
   lista.style.display = 'block';
@@ -3223,7 +3285,7 @@ $('btn-mais').addEventListener('click', maisClipes);
     $('lista').replaceChildren();
     $('lista').style.display = 'none';
     $('mais').style.display = 'none';
-    $('vazio').style.display = 'grid';
+    $('vazio').style.display = 'none';
     $('status-box').style.display = 'none';
     $('url').placeholder = nome === 'tiktok'
       ? '@usuario ou https://www.tiktok.com/@usuario/live'
@@ -6505,6 +6567,11 @@ def _loop_vigia_previews():
 
 # Status público dos perfis TikTok. Cache compartilhado para evitar uma chamada yt-dlp por visitante.
 _TIKTOK_STATUS_CACHE = {"ate": 0.0, "perfis": None}
+_TIKTOK_THUMBS = {}        # usuario -> (url da miniatura da live, quando foi vista)
+_TIKTOK_IMG_CACHE = {}     # ("live"|"foto", usuario) -> (bytes, mimetype, vale_até)
+_TIKTOK_IMG_LOCK = threading.Lock()
+_TIKTOK_FOTOS_URL = {}     # usuario -> url do avatar (achada na página pública do perfil)
+_TIKTOK_IMG_MAX = 600 * 1024
 _TIKTOK_STATUS_LOCK = threading.Lock()
 _TIKTOK_STATUS_REFRESH = threading.Lock()
 
@@ -6530,6 +6597,13 @@ def _consultar_status_perfil_tiktok(perfil):
         is_live = info.get("is_live")
         if is_live is True or live_status in ("is_live", "live"):
             resultado["status"] = "online"
+            thumb = str(info.get("thumbnail") or "")
+            if not thumb:
+                for t in (info.get("thumbnails") or []):
+                    if isinstance(t, dict) and t.get("url"):
+                        thumb = str(t["url"])
+            if thumb.startswith("https://"):
+                resultado["_thumb"] = thumb
             publico = info.get("concurrent_view_count")
             if publico is None: publico = info.get("viewer_count")
             if isinstance(publico, (int, float)) and not isinstance(publico, bool) and publico >= 0:
@@ -6547,6 +6621,9 @@ def _atualizar_status_tiktok():
     with ThreadPoolExecutor(max_workers=3) as executor:
         perfis = list(executor.map(_consultar_status_perfil_tiktok, PERFIS_TIKTOK))
     with _TIKTOK_STATUS_LOCK:
+        for p in perfis:
+            if p.get("_thumb"):
+                _TIKTOK_THUMBS[p["usuario"]] = (p["_thumb"], time.time())
         # consulta incerta (bloqueio/timeout) não apaga o último estado conhecido
         antigos = {p["usuario"]: p for p in (_TIKTOK_STATUS_CACHE["perfis"] or [])}
         perfis = [antigos[p["usuario"]] if p["status"] == "incerto" and antigos.get(p["usuario"], {}).get("status") in ("online", "offline") else p
@@ -6577,8 +6654,94 @@ def api_tiktok_status_perfis():
             except Exception: log.exception("falha ao atualizar status TikTok")
             finally: _TIKTOK_STATUS_REFRESH.release()
         threading.Thread(target=atualizar_em_segundo_plano, daemon=True).start()
-    resp = jsonify({"perfis": perfis})
+    publico = []
+    for p in (perfis or []):
+        q = {k: v for k, v in p.items() if not k.startswith("_")}
+        q["thumb"] = p["status"] == "online" and p["usuario"] in _TIKTOK_THUMBS
+        publico.append(q)
+    resp = jsonify({"perfis": publico})
     resp.headers["Cache-Control"] = "no-store"
+    return resp
+
+
+def _baixar_imagem_tiktok(url, max_bytes=_TIKTOK_IMG_MAX):
+    """Baixa uma imagem do TikTok (só https e só domínios do TikTok). Retorna (bytes, mimetype) ou (None, '')."""
+    h = (urlparse(url).hostname or "").lower()
+    if urlparse(url).scheme != "https" or not (h.endswith(".tiktokcdn.com") or h.endswith(".tiktokcdn-us.com")
+                                               or h.endswith(".tiktok.com") or h.endswith(".ttwstatic.com")
+                                               or h.endswith(".byteoversea.com") or h.endswith(".ibyteimg.com")):
+        return None, ""
+    try:
+        if curl_requests is not None:
+            r = curl_requests.get(url, impersonate="chrome", timeout=10, headers={"Referer": "https://www.tiktok.com/"})
+            ok, corpo, tipo = r.status_code == 200, r.content, r.headers.get("content-type", "")
+        else:
+            req = Request(url, headers={"User-Agent": UA_NAV, "Referer": "https://www.tiktok.com/"})
+            with urlopen(req, timeout=10) as resp:
+                ok, corpo, tipo = True, resp.read(max_bytes + 1), resp.headers.get("Content-Type", "")
+        tipo = tipo.split(";")[0].strip().lower()
+        if ok and corpo and len(corpo) <= max_bytes and tipo in ("image/jpeg", "image/png", "image/webp"):
+            return corpo, tipo
+    except Exception as exc:
+        log.debug("imagem TikTok indisponível: %s", str(exc)[:120])
+    return None, ""
+
+
+def _achar_foto_perfil(usuario):
+    """Procura o avatar na página pública do perfil (og:image / avatarLarger). Pode falhar: o TikTok costuma bloquear."""
+    pagina = "https://www.tiktok.com/@%s" % quote(usuario)
+    try:
+        if curl_requests is not None:
+            r = curl_requests.get(pagina, impersonate="chrome", timeout=12)
+            texto = r.text if r.status_code == 200 else ""
+        else:
+            req = Request(pagina, headers={"User-Agent": UA_NAV, "Accept-Language": "pt-BR,pt;q=0.9"})
+            with urlopen(req, timeout=12) as resp:
+                texto = resp.read(2_000_000).decode("utf-8", errors="ignore")
+    except Exception:
+        return ""
+    for padrao in (r'"avatarLarger":"([^"]+)"', r'"avatarMedium":"([^"]+)"', r'<meta property="og:image" content="([^"]+)"'):
+        m = re.search(padrao, texto)
+        if m:
+            return m.group(1).replace("\\u002F", "/").replace("\\/", "/").replace("&amp;", "&")
+    return ""
+
+
+def _imagem_tiktok(tipo, usuario):
+    chave = (tipo, usuario)
+    agora = time.time()
+    with _TIKTOK_IMG_LOCK:
+        c = _TIKTOK_IMG_CACHE.get(chave)
+        if c and agora < c[2]:
+            return c[0], c[1]
+    if tipo == "live":
+        item = _TIKTOK_THUMBS.get(usuario)
+        corpo, mime = _baixar_imagem_tiktok(item[0]) if item else (None, "")
+        validade = 60
+    else:
+        url = _TIKTOK_FOTOS_URL.get(usuario) or _achar_foto_perfil(usuario)
+        corpo, mime = _baixar_imagem_tiktok(url) if url else (None, "")
+        if url:
+            _TIKTOK_FOTOS_URL[usuario] = url
+        validade = 6 * 3600 if corpo else 600     # falhou: só tenta de novo em 10 min
+    with _TIKTOK_IMG_LOCK:
+        if len(_TIKTOK_IMG_CACHE) > 60:
+            _TIKTOK_IMG_CACHE.clear()
+        _TIKTOK_IMG_CACHE[chave] = (corpo, mime, agora + validade)
+    return corpo, mime
+
+
+@app.route("/api/tiktok/imagem/<tipo>/<usuario>")
+@limitar("tiktok_imagem", 120)
+def api_tiktok_imagem(tipo, usuario):
+    """Miniatura da live (tipo=live) ou foto do perfil (tipo=foto), entregues pelo próprio site. Só para perfis cadastrados."""
+    if tipo not in ("live", "foto") or usuario not in {p["usuario"] for p in PERFIS_TIKTOK}:
+        return "", 404
+    corpo, mime = _imagem_tiktok(tipo, usuario)
+    if not corpo:
+        return "", 404
+    resp = Response(corpo, mimetype=mime)
+    resp.headers["Cache-Control"] = "public, max-age=%d" % (60 if tipo == "live" else 3600)
     return resp
 
 
@@ -7112,6 +7275,8 @@ def iniciar():
     minutos = float(max(1, min(int(round(minutos)), MAX_CAPTURA_MIN)))   # minutos inteiros: 1 min = 1 clipe de 60 s
     seg = ler_seg(dados)
     formato = ler_formato(dados)
+    if _host_limpo(urlparse(url)) in HOSTS_TIKTOK:
+        formato = "vertical_blur"   # TikTok LIVE já é vertical: só existe o vertical desfocado
 
     cota = int(math.ceil(minutos * 60 / seg))   # 1 clipe por trecho de `seg` segundos
     usuario = _auth_usuario_atual()
