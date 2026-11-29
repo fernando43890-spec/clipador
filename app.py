@@ -2577,7 +2577,8 @@ async function iniciarPreviewTikTok() {
           mensagem += '\nFFmpeg ativo: ' + (info.processo_ativo ? 'sim' : 'não') +
             ' | Segmentos gerados: ' + (info.segmentos == null ? 'não informado' : info.segmentos);
           if (info.ffmpeg) mensagem += '\nDetalhe FFmpeg: ' + info.ffmpeg;
-          if (info.probe) mensagem += '\nCodec do segmento mais recente: ' + info.probe;
+          if (info.probe) mensagem += '\nStreams/programas do segmento: ' + info.probe;
+          if (info.decode) mensagem += '\nTeste de decodificação do segmento: ' + info.decode;
           if (info.playlist) mensagem += '\nPlaylist HLS: ' + info.playlist;
           if (info.segmentos_info) mensagem += '\nArquivos HLS: ' + info.segmentos_info;
         }
@@ -6392,10 +6393,19 @@ def api_tiktok_hls_iniciar():
                "-b:v", "2200k", "-maxrate", "2500k", "-bufsize", "4400k",
                "-c:a", "aac", "-b:a", "128k", "-ar", "44100", "-ac", "2",
                "-max_muxing_queue_size", "1024", "-avoid_negative_ts", "make_zero",
-               "-f", "hls", "-hls_time", "4", "-hls_list_size", "10",
-               # Não anunciar independent_segments: alguns encoders/fontes podem
-               # produzir um corte que não começa exatamente em um IDR.
-               "-hls_flags", "delete_segments+append_list+omit_endlist",
+               # Reenvia PAT/PMT no início de cada segmento MPEG-TS. Alguns
+               # players nativos (especialmente Safari/iOS) precisam desses
+               # cabeçalhos para iniciar a decodificação de cada fragmento.
+               "-mpegts_flags", "+resend_headers",
+               # Os quadros-chave são forçados a cada 4s acima; repetimos SPS/PPS
+               # no bitstream e declaramos segmentos independentes ao HLS.
+               "-x264-params", "repeat-headers=1:scenecut=0",
+               "-forced-idr", "1",
+               "-f", "hls", "-hls_segment_type", "mpegts",
+               "-hls_time", "4", "-hls_list_size", "10",
+               # Não usar append_list: a playlist é nova para cada sessão e não
+               # precisa carregar descontinuidades/listagens anteriores.
+               "-hls_flags", "delete_segments+omit_endlist+independent_segments",
                "-hls_segment_filename", segmentos, playlist]
         # Guardamos o stderr para diagnosticar encerramentos do FFmpeg no Railway.
         log_ffmpeg = os.path.join(diretorio, "ffmpeg-preview.log")
@@ -6546,10 +6556,22 @@ def api_tiktok_hls_diagnostico(token):
         if arquivos:
             # Examina o segmento mais recente, não apenas o primeiro da live.
             probe = subprocess.run(
-                ["ffprobe", "-v", "error", "-show_entries", "stream=codec_name,codec_type,profile,pix_fmt,color_range,width,height,sample_rate,channels", "-of", "compact=p=0:nk=0", str(arquivos[-1])],
-                stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True, timeout=5
+                ["ffprobe", "-v", "error", "-show_programs", "-show_entries",
+                 "program=program_id,program_num:stream=index,id,codec_name,codec_type,profile,pix_fmt,color_range,width,height,sample_rate,channels",
+                 "-of", "compact=p=0:nk=0", str(arquivos[-1])],
+                stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True, timeout=8
             )
-            resultado["probe"] = (probe.stdout or probe.stderr or "ffprobe não encontrou streams").strip()[:1200]
+            resultado["probe"] = (probe.stdout or probe.stderr or "ffprobe não encontrou streams").strip()[:1800]
+            # Testa a decodificação real do segmento, não apenas a identificação
+            # dos codecs. Isso separa um TS válido de um arquivo com H.264/AAC
+            # anunciados, mas com pacotes/timestamps corrompidos.
+            teste_decode = subprocess.run(
+                ["ffmpeg", "-nostdin", "-hide_banner", "-v", "error", "-i", str(arquivos[-1]),
+                 "-f", "null", "-"],
+                stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True, timeout=12
+            )
+            resultado["decode"] = ("OK" if teste_decode.returncode == 0 else
+                                    (teste_decode.stderr or "ffmpeg retornou código %s" % teste_decode.returncode).strip()[:1400])
     except Exception as exc:
         resultado["probe"] = "Não foi possível executar ffprobe: " + str(exc)[:250]
     resp = jsonify(resultado)
