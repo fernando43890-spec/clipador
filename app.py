@@ -2506,7 +2506,19 @@ async function iniciarPreviewTikTok() {
     });
     tiktokStatus.textContent = 'Reproduzindo @' + usuario + '. Você pode iniciar o corte; a live continuará tocando.';
   } catch (erro) {
-    tiktokStatus.textContent = erro && erro.message ? erro.message : 'Não foi possível iniciar a reprodução desta live.';
+    let mensagem = erro && erro.message ? erro.message : 'Não foi possível iniciar a reprodução desta live.';
+    // Se o player falhar, busca o diagnóstico do FFmpeg antes de encerrar a prévia.
+    if (tiktokHlsToken) {
+      try {
+        const diagnostico = await fetch('/api/tiktok/hls/' + encodeURIComponent(tiktokHlsToken) + '/diagnostico', {cache:'no-store'});
+        if (diagnostico.ok) {
+          const info = await diagnostico.json();
+          if (info.ffmpeg) mensagem += '\nDetalhe FFmpeg: ' + info.ffmpeg;
+          if (info.probe) mensagem += '\nCodec detectado: ' + info.probe;
+        }
+      } catch (_) {}
+    }
+    tiktokStatus.textContent = mensagem;
     await encerrarHlsTikTok();
   } finally {
     $('tiktok-live-play').disabled = false;
@@ -6302,7 +6314,7 @@ def api_tiktok_hls_iniciar():
                "-protocol_whitelist", PROTOCOLOS, "-rw_timeout", "20000000",
                "-fflags", "+genpts", "-i", stream_url,
                "-map", "0:v:0", "-map", "0:a:0?",
-               "-vf", "scale='min(1280,iw)':-2:flags=fast_bilinear,format=yuv420p",
+               "-vf", "scale='trunc(min(1280,iw)/2)*2':-2:flags=fast_bilinear,format=yuv420p",
                "-c:v", "libx264", "-preset", "veryfast", "-tune", "zerolatency",
                "-profile:v", "main", "-level", "3.1", "-r", "30",
                "-g", "60", "-keyint_min", "60", "-sc_threshold", "0",
@@ -6428,6 +6440,40 @@ def api_tiktok_hls_segmento(token, segmento):
         return "Segmento ainda não disponível.", 404
     resp = send_file(caminho, mimetype="video/mp2t", conditional=True, max_age=2)
     resp.headers["Cache-Control"] = "public, max-age=2"
+    return resp
+
+
+@app.route("/api/tiktok/hls/<token>/diagnostico")
+def api_tiktok_hls_diagnostico(token):
+    """Retorna informações técnicas da prévia para identificar falhas de decodificação."""
+    if not re.fullmatch(r"[A-Za-z0-9_-]{20,40}", token):
+        return jsonify({"erro": "Token inválido."}), 404
+    with PREVIEWS_TIKTOK_HLS_LOCK:
+        item = PREVIEWS_TIKTOK_HLS.get(token)
+    if not item:
+        return jsonify({"erro": "Prévia não encontrada ou já encerrada."}), 410
+    resultado = {"ffmpeg": "", "probe": "", "processo_ativo": False}
+    processo = item.get("processo")
+    resultado["processo_ativo"] = bool(processo and processo.poll() is None)
+    try:
+        caminho_log = item.get("log", "")
+        if caminho_log and os.path.isfile(caminho_log):
+            with open(caminho_log, "r", encoding="utf-8", errors="ignore") as f:
+                resultado["ffmpeg"] = f.read()[-1800:].strip()
+    except Exception:
+        pass
+    try:
+        arquivos = sorted(Path(item["diretorio"]).glob("segmento_*.ts"))
+        if arquivos:
+            probe = subprocess.run(
+                ["ffprobe", "-v", "error", "-show_entries", "stream=codec_name,codec_type,profile,pix_fmt,width,height,sample_rate,channels", "-of", "compact=p=0:nk=0", str(arquivos[0])],
+                stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True, timeout=5
+            )
+            resultado["probe"] = (probe.stdout or probe.stderr or "ffprobe não encontrou streams").strip()[:1200]
+    except Exception as exc:
+        resultado["probe"] = "Não foi possível executar ffprobe: " + str(exc)[:250]
+    resp = jsonify(resultado)
+    resp.headers["Cache-Control"] = "no-store"
     return resp
 
 
