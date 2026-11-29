@@ -140,6 +140,19 @@ except (ValueError, TypeError):
     pass
 
 
+# Perfis acompanhados no TikTok LIVE. Os cards permitem selecionar o perfil e iniciar a prévia/clipagem.
+PERFIS_TIKTOK = [
+    {"nome": "uriel.wq", "usuario": "uriel.wq"},
+    {"nome": "dafuria100sdds", "usuario": "dafuria100sdds"},
+    {"nome": "eudandarapocket", "usuario": "eudandarapocket"},
+    {"nome": "tiosamoriginal", "usuario": "tiosamoriginal"},
+    {"nome": "yuribrida3320", "usuario": "yuribrida3320"},
+    {"nome": "fluxo_rajah", "usuario": "fluxo_rajah"},
+    {"nome": "isaffonti", "usuario": "isaffonti"},
+    {"nome": "fernandahanzen", "usuario": "fernandahanzen"},
+    {"nome": "mobzera", "usuario": "mobzera"},
+]
+
 # Canais exibidos em "Lives agora na Kick". Edite aqui: o site pega esta lista automaticamente.
 CANAIS = [
     {"nome": "Bak", "canal": "bak"},
@@ -1928,6 +1941,19 @@ HTML = r"""
   body.modo-tiktok #grupo-modo, body.modo-tiktok #grupo-qtd, body.modo-tiktok #btn-testar { display:none !important; }
   body.modo-tiktok #btn-gravar { display:block !important; visibility:visible !important; opacity:1 !important; }
   body.modo-kick #tiktok-live-video, body.modo-kick #tiktok-live-play, body.modo-kick #tiktok-live-stop { display:none !important; }
+  .menu-brand-logo { display:inline-grid; place-items:center; width:25px; height:25px; flex:0 0 25px; border-radius:7px; font-weight:900; line-height:1; }
+  .menu-brand-logo.kick { color:#07130a; background:#53fc18; font-size:16px; font-style:italic; }
+  .menu-brand-logo.tiktok { color:#fff; background:#111; font-size:18px; text-shadow:-1px -1px #25f4ee, 1px 1px #fe2c55; }
+  body.modo-tiktok .menu-brand-logo.kick { opacity:.85; }
+  .tiktok-perfis-grid { display:grid; grid-template-columns:repeat(auto-fit,minmax(145px,1fr)); gap:10px; margin:0 0 14px; }
+  .tiktok-perfil-card { display:flex; flex-direction:column; gap:9px; min-width:0; padding:12px; border:1px solid rgba(37,244,238,.25); border-radius:13px; background:linear-gradient(145deg,#17121d,#0c0b12); }
+  .tiktok-perfil-topo { display:flex; align-items:center; gap:8px; min-width:0; }
+  .tiktok-perfil-avatar { display:grid; place-items:center; width:34px; height:34px; flex:0 0 34px; border-radius:50%; color:#fff; font-weight:800; background:linear-gradient(135deg,#25f4ee,#fe2c55); }
+  .tiktok-perfil-nome { min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; font-weight:800; font-size:.82rem; }
+  .tiktok-perfil-status { color:var(--mutado); font-size:.7rem; }
+  .tiktok-perfil-card button { width:100%; min-height:36px; border:1px solid rgba(37,244,238,.38); border-radius:9px; background:linear-gradient(100deg,#25f4ee,#fe2c55); color:#09090f; font-weight:800; cursor:pointer; }
+  .tiktok-perfil-card.selecionado { border-color:#25f4ee; box-shadow:0 0 0 1px rgba(37,244,238,.24),0 0 18px rgba(254,44,85,.14); }
+  body.modo-tiktok .tiktok-live-actions button.sec { flex:0 0 auto; }
 
 </style>
 </head>
@@ -1946,8 +1972,8 @@ HTML = r"""
         <div class="menu-caption">Menu principal</div>
         <a href="/" class="menu-link" aria-current="page"><span class="menu-icon" aria-hidden="true">⌂</span><span>Visão geral</span></a>
         <div class="menu-caption">Trocar plataforma</div>
-        <button type="button" class="menu-link" id="menu-clipar-kick" aria-current="page"><span class="menu-icon" aria-hidden="true">✂</span><span>Clipar Kick</span></button>
-        <button type="button" class="menu-link" id="menu-clipar-tiktok"><span class="menu-icon" aria-hidden="true">♪</span><span>Clipar TikTok</span></button>
+        <button type="button" class="menu-link" id="menu-clipar-kick" aria-current="page"><span class="menu-brand-logo kick" aria-hidden="true">K</span><span>Clipar Kick</span></button>
+        <button type="button" class="menu-link" id="menu-clipar-tiktok"><span class="menu-brand-logo tiktok" aria-hidden="true">♪</span><span>Clipar TikTok</span></button>
         <a href="/lives" class="menu-link kick-only" id="menu-lives-kick"><span class="menu-icon" aria-hidden="true">◉</span><span>Lives ao vivo na Kick</span></a>
         <a href="/biblioteca" class="menu-link"><span class="menu-icon" aria-hidden="true">▣</span><span>Minha Biblioteca</span></a>
         <a href="/conta" class="menu-link" id="menu-conta"><span class="menu-icon" aria-hidden="true">♙</span><span>Entrar / Criar conta</span></a>
@@ -2086,7 +2112,9 @@ HTML = r"""
     </section>
 
     <section class="lives-sec tiktok-only" id="tiktok-lives-sec" aria-labelledby="tiktok-lives-titulo">
-      <h2 class="lives-titulo" id="tiktok-lives-titulo">TikTok LIVE — transmissão em andamento</h2>
+      <h2 class="lives-titulo" id="tiktok-lives-titulo">Perfis TikTok acompanhados</h2>
+      <div class="tiktok-perfis-grid" id="tiktok-perfis-grid" aria-label="Perfis TikTok cadastrados"></div>
+      <h2 class="lives-titulo">Prévia da live selecionada</h2>
       <article class="tiktok-live-card">
         <div class="live-info" style="margin-bottom:10px">
           <span class="avatar" aria-hidden="true">T</span>
@@ -2099,11 +2127,9 @@ HTML = r"""
           <video id="tiktok-live-video" controls playsinline webkit-playsinline autoplay muted></video>
         </div>
         <div class="tiktok-live-actions">
-          <button type="button" id="tiktok-live-play">▶ Tentar reproduzir</button>
           <button type="button" class="sec" id="tiktok-live-som">Ativar som</button>
-          <button type="button" class="sec" id="tiktok-live-stop">Parar reprodução</button>
         </div>
-        <p id="tiktok-live-status" role="status" aria-live="polite">A live começa automaticamente sem som quando um perfil válido é informado. Você pode ativar o áudio nos controles.</p>
+        <p id="tiktok-live-status" role="status" aria-live="polite">Escolha um dos perfis acima. A prévia tentará iniciar automaticamente, sem som.</p>
       </article>
     </section>
 
@@ -2413,6 +2439,44 @@ $('url').addEventListener('keydown', function (e) {
   if (e.key === 'Enter' && !$('btn-gravar').disabled) { e.preventDefault(); iniciar(); }
 });
 
+// Perfis cadastrados: cards no mesmo padrão visual da grade de lives da Kick.
+const PERFIS_TIKTOK = /*__PERFIS_TIKTOK__*/ [];
+const tiktokPerfisGrid = $('tiktok-perfis-grid');
+let tiktokPerfilSelecionado = '';
+function montarPerfisTikTok() {
+  if (!tiktokPerfisGrid) return;
+  tiktokPerfisGrid.replaceChildren();
+  PERFIS_TIKTOK.forEach(function(perfil) {
+    const card = el('article', 'tiktok-perfil-card');
+    card.dataset.usuario = perfil.usuario;
+    const topo = el('div', 'tiktok-perfil-topo');
+    topo.appendChild(el('span', 'tiktok-perfil-avatar', inicial(perfil.nome)));
+    const dados = el('div', '');
+    dados.appendChild(el('div', 'tiktok-perfil-nome', '@' + perfil.nome));
+    dados.appendChild(el('div', 'tiktok-perfil-status', 'Perfil cadastrado'));
+    topo.appendChild(dados);
+    const botao = el('button', '', '▶ Assistir e clipar');
+    botao.type = 'button';
+    botao.addEventListener('click', function() {
+      tiktokPerfilSelecionado = perfil.usuario;
+      tiktokPerfisGrid.querySelectorAll('.tiktok-perfil-card').forEach(function(item) {
+        item.classList.toggle('selecionado', item.dataset.usuario === perfil.usuario);
+      });
+      $('plataforma').value = 'tiktok';
+      $('url').value = 'https://www.tiktok.com/@' + perfil.usuario;
+      atualizarPlataformaUI();
+      $('tiktok-live-nome').textContent = '@' + perfil.usuario;
+      $('tiktok-live-status').textContent = 'Conectando à live de @' + perfil.usuario + '...';
+      iniciarPreviewTikTok();
+      $('tiktok-lives-sec').scrollIntoView({behavior:'smooth', block:'start'});
+    });
+    card.appendChild(topo);
+    card.appendChild(botao);
+    tiktokPerfisGrid.appendChild(card);
+  });
+}
+montarPerfisTikTok();
+
 // ---------- player de TikTok LIVE (HLS compatível com Safari/iPhone) ----------
 let tiktokHls = null;
 let tiktokHlsToken = null;
@@ -2469,7 +2533,6 @@ async function iniciarPreviewTikTok() {
   tiktokVideo.playsInline = true;
   tiktokVideo.muted = true; // navegadores normalmente só permitem autoplay automático sem áudio
   $('tiktok-live-som').textContent = 'Ativar som';
-  $('tiktok-live-play').disabled = true;
   tiktokStatus.textContent = 'Preparando a transmissão em HLS para este aparelho...';
   try {
     await encerrarHlsTikTok();
@@ -2602,7 +2665,6 @@ async function iniciarPreviewTikTok() {
     await encerrarHlsTikTok();
   } finally {
     tiktokPreviewIniciando = false;
-    $('tiktok-live-play').disabled = false;
   }
 }
 
@@ -2611,12 +2673,10 @@ function pararPreviewTikTok() {
   tiktokStatus.textContent = 'Reprodução parada.';
 }
 
-$('tiktok-live-play').addEventListener('click', iniciarPreviewTikTok);
 $('tiktok-live-som').addEventListener('click', function() {
   tiktokVideo.muted = !tiktokVideo.muted;
   $('tiktok-live-som').textContent = tiktokVideo.muted ? 'Ativar som' : 'Silenciar';
 });
-$('tiktok-live-stop').addEventListener('click', pararPreviewTikTok);
 $('url').addEventListener('blur', function() {
   if ($('plataforma').value === 'tiktok' && usuarioTikTokAtual() && !tiktokHlsToken) iniciarPreviewTikTok();
 });
@@ -3170,6 +3230,8 @@ def _montar_pagina():
     html = HTML
     canais_json = json.dumps(CANAIS, ensure_ascii=False).replace("</", "<\\/")
     html = html.replace("/*__CANAIS__*/ []", canais_json)
+    perfis_tiktok_json = json.dumps(PERFIS_TIKTOK, ensure_ascii=False).replace("</", "<\\/")
+    html = html.replace("/*__PERFIS_TIKTOK__*/ []", perfis_tiktok_json)
     html = html.replace("__WEBCAMS__", escape(", ".join(sorted(WEBCAMS))))
     contato = ""
     if CONTATO:
