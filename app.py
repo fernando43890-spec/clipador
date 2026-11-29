@@ -1914,6 +1914,8 @@ HTML = r"""
   body.modo-tiktok .btn-mini.sec:hover { border-color:#ff4b78; }
   body.modo-tiktok button:focus-visible, body.modo-tiktok a:focus-visible, body.modo-tiktok summary:focus-visible { outline-color:#25f4ee; }
   body.modo-tiktok .kick-only { display:none !important; }
+  body.modo-tiktok #card-live { display:none !important; }
+  body.modo-kick .tiktok-only { display:none !important; }
   .tiktok-only { display:none; }
   body.modo-tiktok .tiktok-only { display:block; }
   body.modo-tiktok .tiktok-live-card { border:1px solid rgba(37,244,238,.35); border-radius:16px; padding:12px; background:linear-gradient(145deg,#17121d,#09090f); box-shadow:0 0 24px rgba(254,44,85,.10); }
@@ -1924,10 +1926,12 @@ HTML = r"""
   body.modo-tiktok .tiktok-live-actions button.sec { background:#17151f; color:#fff; border-color:rgba(254,44,85,.45); }
   body.modo-tiktok #tiktok-live-status { color:var(--mutado); font-size:.8rem; margin:9px 2px 0; }
   body.modo-tiktok #grupo-modo, body.modo-tiktok #grupo-qtd, body.modo-tiktok #btn-testar { display:none !important; }
+  body.modo-tiktok #btn-gravar { display:block !important; visibility:visible !important; opacity:1 !important; }
+  body.modo-kick #tiktok-live-video, body.modo-kick #tiktok-live-play, body.modo-kick #tiktok-live-stop { display:none !important; }
 
 </style>
 </head>
-<body>
+<body class="modo-kick">
   <header class="topbar" id="topo">
     <div class="topbar-inner">
       <a class="brand" href="/" aria-label="Clipador de lives, página inicial">
@@ -1941,7 +1945,7 @@ HTML = r"""
       <nav class="menu-site" id="menu-site" aria-label="Menu principal">
         <div class="menu-caption">Menu principal</div>
         <a href="/" class="menu-link" aria-current="page"><span class="menu-icon" aria-hidden="true">⌂</span><span>Visão geral</span></a>
-        <div class="menu-caption">Clipar por plataforma</div>
+        <div class="menu-caption">Trocar plataforma</div>
         <button type="button" class="menu-link" id="menu-clipar-kick" aria-current="page"><span class="menu-icon" aria-hidden="true">✂</span><span>Clipar Kick</span></button>
         <button type="button" class="menu-link" id="menu-clipar-tiktok"><span class="menu-icon" aria-hidden="true">♪</span><span>Clipar TikTok</span></button>
         <a href="/lives" class="menu-link kick-only" id="menu-lives-kick"><span class="menu-icon" aria-hidden="true">◉</span><span>Lives ao vivo na Kick</span></a>
@@ -1976,7 +1980,7 @@ HTML = r"""
             <input id="url" type="text" inputmode="url" autocomplete="off" autocapitalize="none" spellcheck="false" placeholder="https://kick.com/canal">
           </div>
 
-          <div class="campo" id="grupo-modo">
+          <div class="campo kick-only" id="grupo-modo">
             <label for="modo">O que você quer clipar?</label>
             <select id="modo">
               <option value="ao_vivo" selected>Live ao vivo</option>
@@ -1990,7 +1994,7 @@ HTML = r"""
             <p class="dica" id="min-dica"></p>
           </div>
 
-          <div class="campo oculto" id="grupo-qtd">
+          <div class="campo oculto kick-only" id="grupo-qtd">
             <label for="qtd">Quantos clipes dos melhores momentos</label>
             <select id="qtd">
               <option value="3">3 clipes</option>
@@ -2092,13 +2096,14 @@ HTML = r"""
           </div>
         </div>
         <div class="tiktok-live-video-wrap">
-          <video id="tiktok-live-video" controls playsinline webkit-playsinline autoplay></video>
+          <video id="tiktok-live-video" controls playsinline webkit-playsinline autoplay muted></video>
         </div>
         <div class="tiktok-live-actions">
-          <button type="button" id="tiktok-live-play">▶ Assistir live</button>
+          <button type="button" id="tiktok-live-play">▶ Tentar reproduzir</button>
+          <button type="button" class="sec" id="tiktok-live-som">Ativar som</button>
           <button type="button" class="sec" id="tiktok-live-stop">Parar reprodução</button>
         </div>
-        <p id="tiktok-live-status" role="status" aria-live="polite">Informe um perfil do TikTok no campo acima e toque em “Assistir live”. O áudio começa após o toque.</p>
+        <p id="tiktok-live-status" role="status" aria-live="polite">A live começa automaticamente sem som quando um perfil válido é informado. Você pode ativar o áudio nos controles.</p>
       </article>
     </section>
 
@@ -2380,6 +2385,7 @@ function mostrarPreview() {
 function atualizarPlataformaUI() {
   const tiktok = $('plataforma').value === 'tiktok';
   document.body.classList.toggle('modo-tiktok', tiktok);
+  document.body.classList.toggle('modo-kick', !tiktok);
   $('grupo-modo').style.display = tiktok ? 'none' : 'block';
   $('url-label').textContent = tiktok ? 'Usuário do TikTok ou link da live' : 'Link da live ou vídeo';
   $('url').placeholder = tiktok ? '@usuario ou https://www.tiktok.com/@usuario/live' : 'https://kick.com/canal';
@@ -2393,7 +2399,8 @@ function atualizarPlataformaUI() {
     : 'Cole o link de uma live da Kick, escolha como cortar e toque em cortar.';
   if (tiktok) {
     $('modo').value = 'ao_vivo';
-    if (tiktokStatus) tiktokStatus.textContent = 'Player HLS pronto. Informe o perfil e toque em “Assistir live”.';
+    $('card-live').style.display = 'none';
+    if (tiktokStatus) tiktokStatus.textContent = 'A live será iniciada automaticamente, sem som, assim que o perfil estiver válido.';
   } else if (typeof pararPreviewTikTok === 'function' && tiktokHlsToken) {
     pararPreviewTikTok();
   }
@@ -2410,6 +2417,7 @@ $('url').addEventListener('keydown', function (e) {
 let tiktokHls = null;
 let tiktokHlsToken = null;
 let tiktokHlsPromise = null;
+let tiktokPreviewIniciando = false;
 const tiktokVideo = $('tiktok-live-video');
 const tiktokStatus = $('tiktok-live-status');
 const tiktokNonce = document.currentScript ? document.currentScript.nonce : '';
@@ -2448,13 +2456,19 @@ async function encerrarHlsTikTok() {
 }
 
 async function iniciarPreviewTikTok() {
+  if (tiktokPreviewIniciando || tiktokHlsToken) return;
   const usuario = usuarioTikTokAtual();
   if (!usuario) {
     tiktokStatus.textContent = 'Informe um @usuário ou link válido do TikTok no campo acima.';
     $('url').focus();
     return;
   }
+  tiktokPreviewIniciando = true;
   $('tiktok-live-nome').textContent = '@' + usuario;
+  tiktokVideo.autoplay = true;
+  tiktokVideo.playsInline = true;
+  tiktokVideo.muted = true; // navegadores normalmente só permitem autoplay automático sem áudio
+  $('tiktok-live-som').textContent = 'Ativar som';
   $('tiktok-live-play').disabled = true;
   tiktokStatus.textContent = 'Preparando a transmissão em HLS para este aparelho...';
   try {
@@ -2566,7 +2580,7 @@ async function iniciarPreviewTikTok() {
       });
     });
     await aguardarReproducao;
-    tiktokStatus.textContent = 'Reproduzindo @' + usuario + '. Você pode iniciar o corte; a live continuará tocando.';
+    tiktokStatus.textContent = 'Live de @' + usuario + ' reproduzindo automaticamente sem som. Ative o áudio se desejar; você já pode clipar a transmissão.';
   } catch (erro) {
     let mensagem = erro && erro.message ? erro.message : 'Não foi possível iniciar a reprodução desta live.';
     if (tiktokHlsToken) {
@@ -2587,6 +2601,7 @@ async function iniciarPreviewTikTok() {
     tiktokStatus.textContent = mensagem;
     await encerrarHlsTikTok();
   } finally {
+    tiktokPreviewIniciando = false;
     $('tiktok-live-play').disabled = false;
   }
 }
@@ -2597,7 +2612,14 @@ function pararPreviewTikTok() {
 }
 
 $('tiktok-live-play').addEventListener('click', iniciarPreviewTikTok);
+$('tiktok-live-som').addEventListener('click', function() {
+  tiktokVideo.muted = !tiktokVideo.muted;
+  $('tiktok-live-som').textContent = tiktokVideo.muted ? 'Ativar som' : 'Silenciar';
+});
 $('tiktok-live-stop').addEventListener('click', pararPreviewTikTok);
+$('url').addEventListener('blur', function() {
+  if ($('plataforma').value === 'tiktok' && usuarioTikTokAtual() && !tiktokHlsToken) iniciarPreviewTikTok();
+});
 window.addEventListener('pagehide', function() { if (tiktokHlsToken) encerrarHlsTikTok(); });
 
 // ---------- lives agora ----------
@@ -2815,7 +2837,7 @@ function trocarModo() {
   const vod = !tiktok && $('modo').value === 'vod';
   $('grupo-qtd').style.display = vod ? 'block' : 'none';
   $('grupo-min').style.display = vod ? 'none' : 'block';
-  $('btn-gravar').textContent = vod ? 'Achar melhores momentos' : (tiktok ? 'Verificar live e cortar' : 'Cortar meu vídeo');
+  $('btn-gravar').textContent = vod ? 'Achar melhores momentos' : (tiktok ? '✂ Clipar esta live' : 'Cortar meu vídeo');
 }
 $('modo').addEventListener('change', trocarModo);
 $('formato').addEventListener('change', function () { $('fmt-cel').dataset.fmt = this.value; });
@@ -2857,7 +2879,7 @@ async function iniciar() {
   const btn = $('btn-gravar');
   $('status-box').style.display = 'block';
   if (!url) {
-    definirStatus('Cole o link da Kick primeiro.', 'erro');
+    definirStatus($('plataforma').value === 'tiktok' ? 'Informe o @usuário ou link da live do TikTok.' : 'Cole o link da Kick primeiro.', 'erro');
     $('url').focus();
     return;
   }
@@ -2869,6 +2891,10 @@ async function iniciar() {
   definirStatus('Iniciando...', 'trabalhando');
 
   const plataformaSelecionada = $('plataforma').value;
+  if (plataformaSelecionada === 'tiktok' && !tiktokHlsToken && usuarioTikTokAtual()) {
+    // A prévia é independente da captura: começa em paralelo e continua tocando durante a clipagem.
+    iniciarPreviewTikTok();
+  }
   const vod = plataformaSelecionada !== 'tiktok' && $('modo').value === 'vod';
   const base = {url: url, plataforma: plataformaSelecionada, seg: $('seg').value, formato: $('formato').value};
   const corpo = vod ? Object.assign(base, {qtd: $('qtd').value}) : Object.assign(base, {min: lerMinutos()});
@@ -3109,6 +3135,7 @@ $('btn-mais').addEventListener('click', maisClipes);
     fecharMenu();
     $('clipador').scrollIntoView({behavior: 'smooth', block: 'start'});
     window.setTimeout(function () { $('url').focus({preventScroll: true}); }, 250);
+    if (nome === 'tiktok') window.setTimeout(function () { if (usuarioTikTokAtual() && !tiktokHlsToken) iniciarPreviewTikTok(); }, 350);
   }
 
   $('menu-clipar-kick').addEventListener('click', function () { selecionarPlataforma('kick'); });
