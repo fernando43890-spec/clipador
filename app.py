@@ -2514,8 +2514,10 @@ async function iniciarPreviewTikTok() {
         const diagnostico = await fetch('/api/tiktok/hls/' + encodeURIComponent(tiktokHlsToken) + '/diagnostico', {cache:'no-store'});
         if (diagnostico.ok) {
           const info = await diagnostico.json();
+          mensagem += '\nFFmpeg ativo: ' + (info.processo_ativo ? 'sim' : 'não') +
+            ' | Segmentos gerados: ' + (info.segmentos == null ? 'não informado' : info.segmentos);
           if (info.ffmpeg) mensagem += '\nDetalhe FFmpeg: ' + info.ffmpeg;
-          if (info.probe) mensagem += '\nCodec detectado: ' + info.probe;
+          if (info.probe) mensagem += '\nCodec do segmento mais recente: ' + info.probe;
         }
       } catch (_) {}
     }
@@ -6315,8 +6317,12 @@ def api_tiktok_hls_iniciar():
                "-protocol_whitelist", PROTOCOLOS, "-rw_timeout", "20000000",
                "-fflags", "+genpts", "-i", stream_url,
                "-map", "0:v:0", "-map", "0:a:0?",
-               "-vf", "scale='trunc(min(1280,iw)/2)*2':-2:flags=fast_bilinear,format=yuv420p",
+               # O TikTok pode enviar yuvj420p (faixa completa). Convertemos
+               # explicitamente para yuv420p/faixa limitada, evitando que o
+               # muxer HLS publique segmentos com sinalização de cor inesperada.
+               "-vf", "scale='trunc(min(1280,iw)/2)*2':-2:flags=fast_bilinear:in_range=full:out_range=tv,format=pix_fmts=yuv420p",
                "-c:v", "libx264", "-preset", "veryfast", "-tune", "zerolatency",
+               "-pix_fmt", "yuv420p", "-color_range", "tv",
                "-profile:v", "main", "-level", "3.1", "-r", "30",
                "-g", "60", "-keyint_min", "60", "-sc_threshold", "0",
                "-b:v", "2200k", "-maxrate", "2500k", "-bufsize", "4400k",
@@ -6465,9 +6471,11 @@ def api_tiktok_hls_diagnostico(token):
         pass
     try:
         arquivos = sorted(Path(item["diretorio"]).glob("segmento_*.ts"))
+        resultado["segmentos"] = len(arquivos)
         if arquivos:
+            # Examina o segmento mais recente, não apenas o primeiro da live.
             probe = subprocess.run(
-                ["ffprobe", "-v", "error", "-show_entries", "stream=codec_name,codec_type,profile,pix_fmt,width,height,sample_rate,channels", "-of", "compact=p=0:nk=0", str(arquivos[0])],
+                ["ffprobe", "-v", "error", "-show_entries", "stream=codec_name,codec_type,profile,pix_fmt,color_range,width,height,sample_rate,channels", "-of", "compact=p=0:nk=0", str(arquivos[-1])],
                 stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True, timeout=5
             )
             resultado["probe"] = (probe.stdout or probe.stderr or "ffprobe não encontrou streams").strip()[:1200]
