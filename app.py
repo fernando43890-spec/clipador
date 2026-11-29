@@ -2443,6 +2443,11 @@ $('url').addEventListener('keydown', function (e) {
 const PERFIS_TIKTOK = /*__PERFIS_TIKTOK__*/ [];
 const tiktokPerfisGrid = $('tiktok-perfis-grid');
 let tiktokPerfilSelecionado = '';
+const tiktokPerfilCards = Object.create(null);
+function fmtViewersTikTok(n) {
+  if (typeof n !== 'number' || !Number.isFinite(n) || n < 0) return 'Público indisponível';
+  return '👁 ' + new Intl.NumberFormat('pt-BR', {notation:'compact', maximumFractionDigits:1}).format(n) + ' assistindo';
+}
 function montarPerfisTikTok() {
   if (!tiktokPerfisGrid) return;
   tiktokPerfisGrid.replaceChildren();
@@ -2453,11 +2458,14 @@ function montarPerfisTikTok() {
     topo.appendChild(el('span', 'tiktok-perfil-avatar', inicial(perfil.nome)));
     const dados = el('div', '');
     dados.appendChild(el('div', 'tiktok-perfil-nome', '@' + perfil.nome));
-    dados.appendChild(el('div', 'tiktok-perfil-status', 'Perfil cadastrado'));
+    const status = el('div', 'tiktok-perfil-status', 'Verificando transmissão...');
+    dados.appendChild(status);
     topo.appendChild(dados);
-    const botao = el('button', '', '▶ Assistir e clipar');
-    botao.type = 'button';
+    const publico = el('div', 'tiktok-perfil-status', 'Público indisponível');
+    const botao = el('button', '', 'Verificando...');
+    botao.type = 'button'; botao.disabled = true;
     botao.addEventListener('click', function() {
+      if (card.dataset.status !== 'online') return;
       tiktokPerfilSelecionado = perfil.usuario;
       tiktokPerfisGrid.querySelectorAll('.tiktok-perfil-card').forEach(function(item) {
         item.classList.toggle('selecionado', item.dataset.usuario === perfil.usuario);
@@ -2470,12 +2478,44 @@ function montarPerfisTikTok() {
       iniciarPreviewTikTok();
       $('tiktok-lives-sec').scrollIntoView({behavior:'smooth', block:'start'});
     });
-    card.appendChild(topo);
-    card.appendChild(botao);
+    card.appendChild(topo); card.appendChild(publico); card.appendChild(botao);
     tiktokPerfisGrid.appendChild(card);
+    tiktokPerfilCards[perfil.usuario] = {card:card, status:status, publico:publico, botao:botao, perfil:perfil};
   });
 }
+function atualizarCardsTikTok(lista) {
+  const ordem = {online:0, offline:1, incerto:2};
+  lista.sort(function(a,b) {
+    const d = (ordem[a.status] ?? 2) - (ordem[b.status] ?? 2);
+    if (d) return d;
+    if (a.status === 'online' && typeof a.viewers === 'number' && typeof b.viewers === 'number') return b.viewers-a.viewers;
+    if (a.status === 'online' && typeof a.viewers === 'number') return -1;
+    if (a.status === 'online' && typeof b.viewers === 'number') return 1;
+    return 0;
+  });
+  lista.forEach(function(item) {
+    const refs = tiktokPerfilCards[item.usuario]; if (!refs) return;
+    refs.card.dataset.status = item.status;
+    refs.status.textContent = item.status === 'online' ? '🔴 AO VIVO' : item.status === 'offline' ? '⚫ Offline' : 'Status indisponível';
+    refs.publico.textContent = item.status === 'online' ? fmtViewersTikTok(item.viewers) : '—';
+    refs.botao.disabled = item.status !== 'online';
+    refs.botao.textContent = item.status === 'online' ? '▶ Assistir e clipar' : item.status === 'offline' ? 'Live offline' : 'Aguardando verificação';
+    tiktokPerfisGrid.appendChild(refs.card);
+  });
+}
+async function atualizarStatusPerfisTikTok() {
+  if (document.hidden || !PERFIS_TIKTOK.length) return;
+  try {
+    const r = await fetch('/api/tiktok/perfis/status', {cache:'no-store'});
+    if (!r.ok) return;
+    const d = await r.json();
+    if (Array.isArray(d.perfis)) atualizarCardsTikTok(d.perfis);
+  } catch (_) {}
+}
 montarPerfisTikTok();
+atualizarStatusPerfisTikTok();
+setInterval(atualizarStatusPerfisTikTok, 60000);
+document.addEventListener('visibilitychange', function(){ if (!document.hidden) atualizarStatusPerfisTikTok(); });
 
 // ---------- player de TikTok LIVE (HLS compatível com Safari/iPhone) ----------
 let tiktokHls = null;
@@ -6435,6 +6475,76 @@ def _encerrar_preview_hls(token):
     except ValueError:
         pass
     return True
+
+
+# Status público dos perfis TikTok. Cache compartilhado para evitar uma chamada yt-dlp por visitante.
+_TIKTOK_STATUS_CACHE = {"ate": 0.0, "perfis": None}
+_TIKTOK_STATUS_LOCK = threading.Lock()
+_TIKTOK_STATUS_REFRESH = threading.Lock()
+
+
+def _consultar_status_perfil_tiktok(perfil):
+    usuario = perfil["usuario"]
+    resultado = {"usuario": usuario, "status": "incerto", "viewers": None}
+    url = "https://www.tiktok.com/@%s/live" % quote(usuario)
+    try:
+        proc = subprocess.run(
+            ["yt-dlp", "--no-warnings", "--no-playlist", "--skip-download", "-j", "--", url],
+            capture_output=True, text=True, timeout=18
+        )
+        if proc.returncode != 0 or not proc.stdout.strip():
+            return resultado
+        info = json.loads(proc.stdout.strip().splitlines()[-1])
+        live_status = str(info.get("live_status") or "").lower()
+        is_live = info.get("is_live")
+        if is_live is True or live_status in ("is_live", "live"):
+            resultado["status"] = "online"
+            publico = info.get("concurrent_view_count")
+            if publico is None: publico = info.get("viewer_count")
+            if isinstance(publico, (int, float)) and not isinstance(publico, bool) and publico >= 0:
+                resultado["viewers"] = int(publico)
+        elif is_live is False or live_status in ("not_live", "was_live", "offline", "post_live"):
+            resultado["status"] = "offline"
+    except subprocess.TimeoutExpired:
+        log.info("timeout ao verificar TikTok @%s", usuario)
+    except Exception as exc:
+        log.debug("status TikTok @%s indisponível: %s", usuario, exc)
+    return resultado
+
+
+def _atualizar_status_tiktok():
+    with ThreadPoolExecutor(max_workers=3) as executor:
+        perfis = list(executor.map(_consultar_status_perfil_tiktok, PERFIS_TIKTOK))
+    with _TIKTOK_STATUS_LOCK:
+        _TIKTOK_STATUS_CACHE["perfis"] = perfis
+        _TIKTOK_STATUS_CACHE["ate"] = time.time() + 60
+    return perfis
+
+
+@app.route("/api/tiktok/perfis/status")
+@limitar("tiktok_status", 30)
+def api_tiktok_status_perfis():
+    agora = time.time()
+    with _TIKTOK_STATUS_LOCK:
+        perfis = _TIKTOK_STATUS_CACHE["perfis"]
+        ate = _TIKTOK_STATUS_CACHE["ate"]
+    if perfis is None:
+        if _TIKTOK_STATUS_REFRESH.acquire(blocking=False):
+            try:
+                perfis = _atualizar_status_tiktok()
+            finally:
+                _TIKTOK_STATUS_REFRESH.release()
+        else:
+            return jsonify({"perfis": [{"usuario": p["usuario"], "status": "incerto", "viewers": None} for p in PERFIS_TIKTOK]})
+    elif agora > ate and _TIKTOK_STATUS_REFRESH.acquire(blocking=False):
+        def atualizar_em_segundo_plano():
+            try: _atualizar_status_tiktok()
+            except Exception: log.exception("falha ao atualizar status TikTok")
+            finally: _TIKTOK_STATUS_REFRESH.release()
+        threading.Thread(target=atualizar_em_segundo_plano, daemon=True).start()
+    resp = jsonify({"perfis": perfis})
+    resp.headers["Cache-Control"] = "no-store"
+    return resp
 
 
 @app.route("/api/tiktok/hls")
