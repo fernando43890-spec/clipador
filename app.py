@@ -2119,7 +2119,7 @@ HTML = r"""
         <div class="live-info" style="margin-bottom:10px">
           <span class="avatar" aria-hidden="true">T</span>
           <div class="live-textos">
-            <div class="live-nome"><b id="tiktok-live-nome">@two9zy</b><span class="badge-live" style="position:static">LIVE</span></div>
+            <div class="live-nome"><b id="tiktok-live-nome">@perfil</b><span class="badge-live" style="position:static">LIVE</span></div>
             <div class="live-titulo">A transmissão continua tocando enquanto você gera os clipes</div>
           </div>
         </div>
@@ -2426,7 +2426,7 @@ function atualizarPlataformaUI() {
   if (tiktok) {
     $('modo').value = 'ao_vivo';
     $('card-live').style.display = 'none';
-    if (tiktokStatus) tiktokStatus.textContent = 'A live será iniciada automaticamente, sem som, assim que o perfil estiver válido.';
+    if (tiktokStatus) tiktokStatus.textContent = 'Escolha um perfil acima ou digite o @usuário e toque fora do campo para iniciar a prévia.';
   } else if (typeof pararPreviewTikTok === 'function' && tiktokHlsToken) {
     pararPreviewTikTok();
   }
@@ -3217,7 +3217,7 @@ $('btn-mais').addEventListener('click', maisClipes);
     if (!seletor) return;
     seletor.value = nome;
     atualizarPlataformaUI();
-    $('url').value = nome === 'tiktok' ? '@two9zy' : '';
+    $('url').value = '';
     $('card-live').style.display = 'none';
     $('player').src = 'about:blank';
     $('lista').replaceChildren();
@@ -3300,6 +3300,8 @@ VAGAS_CAPTURA = threading.BoundedSemaphore(MAX_CAPTURAS)      # captura ao vivo 
 VAGAS_PREVIEW_TIKTOK = threading.BoundedSemaphore(1)           # uma prévia por vez para preservar threads e banda do servidor
 PREVIEWS_TIKTOK_HLS = {}
 PREVIEWS_TIKTOK_HLS_LOCK = threading.Lock()
+PREVIEW_TIKTOK_SEM_ACESSO_S = 30      # sem ninguém buscando a playlist/segmentos por este tempo: encerra a prévia
+PREVIEW_TIKTOK_MAX_S = 30 * 60        # duração máxima de uma prévia
 VAGAS_WHISPER = threading.BoundedSemaphore(1)                   # uma transcrição por vez (o Whisper pesa)
 VAGAS_VERTICAL = threading.BoundedSemaphore(MAX_VERTICAL)     # cada reencode para vertical, um de cada vez
 
@@ -6477,6 +6479,30 @@ def _encerrar_preview_hls(token):
     return True
 
 
+def _vigiar_previews_tiktok():
+    """Encerra prévias abandonadas (aba fechada sem avisar) ou com o ffmpeg já morto, liberando a vaga."""
+    agora = time.time()
+    with PREVIEWS_TIKTOK_HLS_LOCK:
+        itens = list(PREVIEWS_TIKTOK_HLS.items())
+    for token, it in itens:
+        proc = it.get("processo")
+        morto = bool(proc and proc.poll() is not None)
+        abandonada = agora - it.get("ultimo", it.get("criado", agora)) > PREVIEW_TIKTOK_SEM_ACESSO_S
+        velha = agora - it.get("criado", agora) > PREVIEW_TIKTOK_MAX_S
+        if morto or abandonada or velha:
+            log.info("encerrando prévia TikTok %s (morto=%s abandonada=%s velha=%s)", token[:6], morto, abandonada, velha)
+            _encerrar_preview_hls(token)
+
+
+def _loop_vigia_previews():
+    while True:
+        time.sleep(10)
+        try:
+            _vigiar_previews_tiktok()
+        except Exception:
+            log.exception("o vigia das prévias TikTok falhou")
+
+
 # Status público dos perfis TikTok. Cache compartilhado para evitar uma chamada yt-dlp por visitante.
 _TIKTOK_STATUS_CACHE = {"ate": 0.0, "perfis": None}
 _TIKTOK_STATUS_LOCK = threading.Lock()
@@ -6493,6 +6519,11 @@ def _consultar_status_perfil_tiktok(perfil):
             capture_output=True, text=True, timeout=18
         )
         if proc.returncode != 0 or not proc.stdout.strip():
+            # O yt-dlp falha justamente quando a pessoa não está ao vivo: leia a mensagem para separar
+            # "offline" de "bloqueado/erro" (este segundo continua incerto).
+            erro = (proc.stderr or "").lower()
+            if re.search(r"not currently live|isn't live|is not live|currently offline|user is not live", erro):
+                resultado["status"] = "offline"
             return resultado
         info = json.loads(proc.stdout.strip().splitlines()[-1])
         live_status = str(info.get("live_status") or "").lower()
@@ -6516,8 +6547,12 @@ def _atualizar_status_tiktok():
     with ThreadPoolExecutor(max_workers=3) as executor:
         perfis = list(executor.map(_consultar_status_perfil_tiktok, PERFIS_TIKTOK))
     with _TIKTOK_STATUS_LOCK:
+        # consulta incerta (bloqueio/timeout) não apaga o último estado conhecido
+        antigos = {p["usuario"]: p for p in (_TIKTOK_STATUS_CACHE["perfis"] or [])}
+        perfis = [antigos[p["usuario"]] if p["status"] == "incerto" and antigos.get(p["usuario"], {}).get("status") in ("online", "offline") else p
+                  for p in perfis]
         _TIKTOK_STATUS_CACHE["perfis"] = perfis
-        _TIKTOK_STATUS_CACHE["ate"] = time.time() + 60
+        _TIKTOK_STATUS_CACHE["ate"] = time.time() + 120
     return perfis
 
 
@@ -6582,14 +6617,14 @@ def api_tiktok_hls_iniciar():
                # O TikTok pode enviar yuvj420p (faixa completa). Convertemos
                # explicitamente para yuv420p/faixa limitada, evitando que o
                # muxer HLS publique segmentos com sinalização de cor inesperada.
-               "-vf", "scale='trunc(min(1280,iw)/2)*2':-2:flags=fast_bilinear:in_range=full:out_range=tv,format=pix_fmts=yuv420p",
-               "-c:v", "libx264", "-preset", "veryfast", "-tune", "zerolatency",
+               "-vf", "scale='trunc(min(960,iw)/2)*2':-2:flags=fast_bilinear:in_range=full:out_range=tv,format=pix_fmts=yuv420p",
+               "-c:v", "libx264", "-preset", "ultrafast", "-tune", "zerolatency",
                "-pix_fmt", "yuv420p", "-color_range", "tv",
                "-profile:v", "main", "-level", "3.1", "-r", "30",
                "-g", "120", "-keyint_min", "120", "-sc_threshold", "0",
                # Alinha os pontos de corte HLS com quadros-chave a cada 4 segundos.
                "-force_key_frames", "expr:gte(t,n_forced*4)",
-               "-b:v", "2200k", "-maxrate", "2500k", "-bufsize", "4400k",
+               "-b:v", "1500k", "-maxrate", "1800k", "-bufsize", "3000k",
                "-c:a", "aac", "-b:a", "128k", "-ar", "44100", "-ac", "2",
                "-max_muxing_queue_size", "1024", "-avoid_negative_ts", "make_zero",
                # Reenvia PAT/PMT no início de cada segmento MPEG-TS. Alguns
@@ -6654,7 +6689,8 @@ def api_tiktok_hls_iniciar():
             raise RuntimeError("A live não gerou o primeiro segmento em 35 segundos. " + detalhe)
 
         with PREVIEWS_TIKTOK_HLS_LOCK:
-            PREVIEWS_TIKTOK_HLS[token] = {"processo": processo, "diretorio": diretorio, "criado": time.time(), "log": log_ffmpeg}
+            PREVIEWS_TIKTOK_HLS[token] = {"processo": processo, "diretorio": diretorio, "criado": time.time(),
+                                          "ultimo": time.time(), "log": log_ffmpeg}
         return jsonify({"token": token, "playlist": "/api/tiktok/hls/" + token + "/index.m3u8"})
     except FileNotFoundError:
         shutil.rmtree(diretorio, ignore_errors=True)
@@ -6684,6 +6720,7 @@ def api_tiktok_hls_playlist(token):
         item = PREVIEWS_TIKTOK_HLS.get(token)
     if not item:
         return "Prévia encerrada.", 410
+    item["ultimo"] = time.time()
     processo = item.get("processo")
     if processo and processo.poll() is not None:
         log.warning("preview TikTok HLS encerrou; token=%s codigo=%s", token[:6], processo.returncode)
@@ -6717,6 +6754,7 @@ def api_tiktok_hls_segmento(token, segmento):
         item = PREVIEWS_TIKTOK_HLS.get(token)
     if not item:
         return "Prévia encerrada.", 410
+    item["ultimo"] = time.time()
     caminho = os.path.join(item["diretorio"], segmento)
     if not os.path.isfile(caminho):
         return "Segmento ainda não disponível.", 404
@@ -7319,6 +7357,7 @@ def baixar_zip(job_id):
 # limpeza periódica dos jobs e arquivos antigos (também roda sob gunicorn)
 limpar_antigos()
 threading.Thread(target=_loop_limpeza, daemon=True).start()
+threading.Thread(target=_loop_vigia_previews, daemon=True).start()
 
 
 if __name__ == "__main__":
