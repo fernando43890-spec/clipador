@@ -2472,15 +2472,37 @@ async function iniciarPreviewTikTok() {
       tiktokHls.loadSource(url);
       tiktokHls.attachMedia(tiktokVideo);
       tiktokHls.on(Hls.Events.ERROR, function(_event, data) {
-        if (data && data.fatal) tiktokStatus.textContent = 'A transmissão foi interrompida. Confira se a live continua ativa e tente novamente.';
+        if (data && data.fatal) {
+          const detalhe = [data.type, data.details, data.response && data.response.code ? ('HTTP ' + data.response.code) : '']
+            .filter(Boolean).join(' / ');
+          tiktokStatus.textContent = 'Erro HLS: ' + (detalhe || 'falha fatal do player');
+        }
       });
     }
     await new Promise(function(resolve, reject) {
-      const timer = setTimeout(function(){ reject(new Error('A live demorou para iniciar. Tente novamente.')); }, 25000);
-      tiktokVideo.addEventListener('playing', function() { clearTimeout(timer); resolve(); }, {once:true});
-      tiktokVideo.addEventListener('error', function() { clearTimeout(timer); reject(new Error('O navegador não conseguiu reproduzir esta transmissão.')); }, {once:true});
+      let finalizado = false;
+      const timer = setTimeout(function(){
+        if (finalizado) return;
+        finalizado = true;
+        reject(new Error('Tempo esgotado aguardando vídeo. Verifique se a playlist e os segmentos HLS estão chegando.'));
+      }, 25000);
+      tiktokVideo.addEventListener('playing', function() {
+        if (finalizado) return;
+        finalizado = true; clearTimeout(timer); resolve();
+      }, {once:true});
+      tiktokVideo.addEventListener('error', function() {
+        if (finalizado) return;
+        finalizado = true; clearTimeout(timer);
+        const e = tiktokVideo.error;
+        const codigos = {1:'MEDIA_ERR_ABORTED (reprodução cancelada)', 2:'MEDIA_ERR_NETWORK (falha de rede ao buscar playlist/segmentos)', 3:'MEDIA_ERR_DECODE (o navegador não conseguiu decodificar o vídeo)', 4:'MEDIA_ERR_SRC_NOT_SUPPORTED (formato ou origem não suportados)'};
+        reject(new Error('Falha do vídeo: ' + (e ? (codigos[e.code] || ('código ' + e.code)) : 'erro sem código') + '. Confira os segmentos HLS no servidor.'));
+      }, {once:true});
       const tentativa = tiktokVideo.play();
-      if (tentativa && tentativa.catch) tentativa.catch(function(e){ clearTimeout(timer); reject(new Error('Toque em Assistir live para liberar o áudio e a reprodução.')); });
+      if (tentativa && tentativa.catch) tentativa.catch(function(e){
+        if (finalizado) return;
+        finalizado = true; clearTimeout(timer);
+        reject(new Error('O navegador bloqueou a reprodução: ' + (e && e.name ? e.name : 'toque novamente em Assistir live')));
+      });
     });
     tiktokStatus.textContent = 'Reproduzindo @' + usuario + '. Você pode iniciar o corte; a live continuará tocando.';
   } catch (erro) {
