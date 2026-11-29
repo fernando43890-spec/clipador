@@ -114,7 +114,7 @@ HOSTS_KICK = {"kick.com", "kzl.ink"}
 HOSTS_TIKTOK = {"tiktok.com"}
 HOSTS_ENCURTADOR = {"kzl.ink"}          # só estes são resolvidos; o destino final TEM de ser kick.com
 ESTADOS_FINAIS = ("fim", "erro")
-FORMATOS = ("original", "vertical_blur", "vertical_webcam")
+FORMATOS = ("original", "vertical_blur", "vertical_webcam", "vertical")
 RE_SLUG = re.compile(r"^[A-Za-z0-9_-]{1,40}$")
 # ids novos têm 22 caracteres (128 bits, impossível de adivinhar); o formato antigo de 8 hex segue aceito só na limpeza
 RE_JOB_ID = re.compile(r"^[A-Za-z0-9_-]{22}$")
@@ -1643,6 +1643,8 @@ HTML = r"""
   .fmt-prev i { position: absolute; inset: 0; background: linear-gradient(110deg, var(--verde-esc), var(--verde)); }
   .fmt-cel[data-fmt="vertical_blur"] .fmt-prev { width: 34px; height: 60px; background: linear-gradient(160deg, rgba(24, 136, 63, .5), rgba(88, 232, 121, .4)); }
   .fmt-cel[data-fmt="vertical_blur"] .fmt-prev i { top: 34%; bottom: 34%; }
+  .fmt-cel[data-fmt="vertical"] .fmt-prev { width: 34px; height: 60px; background: linear-gradient(160deg, rgba(24, 136, 63, .5), rgba(88, 232, 121, .4)); }
+  .fmt-cel[data-fmt="vertical"] .fmt-prev i { display: none; }
   .fmt-cel[data-fmt="vertical_webcam"] .fmt-prev { width: 34px; height: 60px; background: linear-gradient(180deg, rgba(88, 232, 121, .45) 0 36%, rgba(88, 232, 121, .95) 36% 52%, rgba(24, 136, 63, .5) 52%); }
   .fmt-cel[data-fmt="vertical_webcam"] .fmt-prev i { display: none; }
 
@@ -1959,6 +1961,7 @@ HTML = r"""
   .tiktok-perfil-thumb img { width:100%; height:100%; object-fit:cover; display:block; }
   .tiktok-perfil-thumb b { position:absolute; left:6px; top:6px; padding:2px 7px; border-radius:6px; background:#fe2c55; color:#fff; font-size:.62rem; letter-spacing:.04em; }
   .tiktok-perfil-card[data-status="online"] .tiktok-perfil-thumb.tem { display:block; }
+  .tiktok-perfil-card.em-destaque { display:none; }
   .tiktok-previa-bloco { display:none; }
   .tiktok-previa-bloco.ativo { display:block; }
   .tiktok-perfil-card.selecionado { border-color:#25f4ee; box-shadow:0 0 0 1px rgba(37,244,238,.24),0 0 18px rgba(254,44,85,.14); }
@@ -2122,7 +2125,7 @@ HTML = r"""
 
     <section class="lives-sec tiktok-only" id="tiktok-lives-sec" aria-labelledby="tiktok-lives-titulo">
       <div class="tiktok-previa-bloco" id="tiktok-previa-bloco">
-      <h2 class="lives-titulo">Prévia da live selecionada</h2>
+      <h2 class="lives-titulo">Em destaque: a live mais assistida</h2>
       <article class="tiktok-live-card">
         <div class="live-info" style="margin-bottom:10px">
           <span class="avatar" aria-hidden="true">T</span>
@@ -2137,10 +2140,10 @@ HTML = r"""
         <div class="tiktok-live-actions">
           <button type="button" class="sec" id="tiktok-live-som">Ativar som</button>
         </div>
-        <p id="tiktok-live-status" role="status" aria-live="polite">Escolha um dos perfis abaixo. A prévia tentará iniciar automaticamente, sem som.</p>
+        <p id="tiktok-live-status" role="status" aria-live="polite">A live mais assistida abre aqui automaticamente, sem som. Você também pode escolher outra nas lives abaixo.</p>
       </article>
       </div>
-      <h2 class="lives-titulo" id="tiktok-lives-titulo">Perfis TikTok acompanhados</h2>
+      <h2 class="lives-titulo" id="tiktok-lives-titulo">Lives agora no TikTok</h2>
       <div class="tiktok-perfis-grid" id="tiktok-perfis-grid" aria-label="Perfis TikTok cadastrados"></div>
     </section>
 
@@ -2423,10 +2426,10 @@ const FORMATOS_KICK = [['original','Horizontal'], ['vertical_blur','Vertical (de
 let formatoKickGuardado = 'original';
 function ajustarFormatosPlataforma(tiktok) {
   const sel = $('formato'); if (!sel) return;
-  const soTiktok = sel.options.length === 1 && sel.options[0].value === 'vertical_blur';
+  const soTiktok = sel.options.length === 1 && sel.options[0].value === 'vertical';
   if (tiktok && !soTiktok) {
     formatoKickGuardado = sel.value;
-    sel.replaceChildren(new Option('Vertical (desfocado)', 'vertical_blur'));
+    sel.replaceChildren(new Option('Vertical', 'vertical'));
   } else if (!tiktok && soTiktok) {
     sel.replaceChildren.apply(sel, FORMATOS_KICK.map(function(f) { return new Option(f[1], f[0]); }));
     sel.value = formatoKickGuardado;
@@ -2470,7 +2473,15 @@ const PERFIS_TIKTOK = /*__PERFIS_TIKTOK__*/ [];
 const tiktokPerfisGrid = $('tiktok-perfis-grid');
 let tiktokPerfilSelecionado = '';
 let tiktokAutoPrevia = false;
+let tiktokEscolhaAutomatica = false;
+let tiktokAutoPausaAte = 0;
 const tiktokPerfilCards = Object.create(null);
+function marcarDestaqueTikTok() {
+  const naPrevia = (tiktokHlsToken || tiktokPreviewIniciando) ? tiktokPerfilSelecionado : '';
+  Object.keys(tiktokPerfilCards).forEach(function(u) {
+    tiktokPerfilCards[u].card.classList.toggle('em-destaque', !!naPrevia && u === naPrevia);
+  });
+}
 function fmtViewersTikTok(n) {
   if (typeof n !== 'number' || !Number.isFinite(n) || n < 0) return 'Público indisponível';
   return '👁 ' + new Intl.NumberFormat('pt-BR', {notation:'compact', maximumFractionDigits:1}).format(n) + ' assistindo';
@@ -2506,6 +2517,8 @@ function montarPerfisTikTok() {
     botao.addEventListener('click', function() {
       if (card.dataset.status !== 'online') return;
       const automatico = tiktokAutoPrevia && !tiktokPerfilSelecionado;
+      tiktokEscolhaAutomatica = automatico;
+      tiktokAutoPrevia = false;
       tiktokPerfilSelecionado = perfil.usuario;
       tiktokPerfisGrid.querySelectorAll('.tiktok-perfil-card').forEach(function(item) {
         item.classList.toggle('selecionado', item.dataset.usuario === perfil.usuario);
@@ -2517,6 +2530,7 @@ function montarPerfisTikTok() {
       $('tiktok-live-nome').textContent = '@' + perfil.usuario;
       $('tiktok-live-status').textContent = 'Conectando à live de @' + perfil.usuario + '...';
       iniciarPreviewTikTok();
+      marcarDestaqueTikTok();
       if (!automatico) $('tiktok-lives-sec').scrollIntoView({behavior:'smooth', block:'start'});
     });
     card.appendChild(topo); card.appendChild(miniatura); card.appendChild(publico); card.appendChild(botao);
@@ -2549,15 +2563,22 @@ function atualizarCardsTikTok(lista) {
     refs.botao.textContent = item.status === 'online' ? '▶ Assistir e clipar' : item.status === 'offline' ? 'Live offline' : 'Aguardando verificação';
     tiktokPerfisGrid.appendChild(refs.card);
   });
+  // O perfil que está na prévia sai da grade de baixo (não aparece duas vezes).
+  marcarDestaqueTikTok();
   // O card da prévia só existe enquanto há alguém online, uma prévia tocando ou um perfil escolhido.
   const alguemOnline = lista.some(function(i) { return i.status === 'online'; });
   const bloco = $('tiktok-previa-bloco');
   if (bloco) bloco.classList.toggle('ativo', alguemOnline || !!tiktokHlsToken || tiktokPreviewIniciando || !!tiktokPerfilSelecionado);
-  // Prévia automática: se ninguém foi escolhido e nada está tocando, abre o perfil online com mais viewers.
-  // Só no modo TikTok, com a aba visível, e uma única vez (não briga com a escolha manual da pessoa).
-  if (!tiktokAutoPrevia && !tiktokPerfilSelecionado && !tiktokHlsToken && !tiktokPreviewIniciando
-      && !document.hidden && document.body.classList.contains('modo-tiktok')) {
-    const melhor = lista.find(function(i) { return i.status === 'online'; });
+  // Prévia automática: enquanto ninguém foi escolhido e nada está tocando, abre o perfil online com mais viewers.
+  // Tenta de novo a cada atualização (se uma tentativa falhar, a próxima volta a tentar). Não briga com a escolha manual.
+  if (!tiktokPerfilSelecionado && !tiktokHlsToken && !tiktokPreviewIniciando && !document.hidden && Date.now() > tiktokAutoPausaAte) {
+    const online = lista.filter(function(i) { return i.status === 'online'; });
+    online.sort(function(a, b) {
+      const va = typeof a.viewers === 'number' ? a.viewers : -1;
+      const vb = typeof b.viewers === 'number' ? b.viewers : -1;
+      return vb - va;
+    });
+    const melhor = online[0];
     const refsMelhor = melhor && tiktokPerfilCards[melhor.usuario];
     if (refsMelhor && !refsMelhor.botao.disabled) {
       tiktokAutoPrevia = true;
@@ -2616,6 +2637,7 @@ async function encerrarHlsTikTok() {
   tiktokVideo.load();
   const token = tiktokHlsToken;
   tiktokHlsToken = null;
+  marcarDestaqueTikTok();
   if (token) {
     try { await fetch('/api/tiktok/hls/' + encodeURIComponent(token) + '/stop', {method:'POST', keepalive:true}); } catch (_) {}
   }
@@ -2766,8 +2788,15 @@ async function iniciarPreviewTikTok() {
     }
     tiktokStatus.textContent = mensagem;
     await encerrarHlsTikTok();
+    if (tiktokEscolhaAutomatica) {   // a escolha foi do site, não sua: libera para tentar de novo depois de 2 min
+      tiktokPerfilSelecionado = '';
+      tiktokEscolhaAutomatica = false;
+      tiktokAutoPausaAte = Date.now() + 120000;
+      tiktokPerfisGrid.querySelectorAll('.tiktok-perfil-card.selecionado').forEach(function(c) { c.classList.remove('selecionado'); });
+    }
   } finally {
     tiktokPreviewIniciando = false;
+    marcarDestaqueTikTok();
   }
 }
 
@@ -3059,7 +3088,7 @@ async function iniciar() {
     iniciarPreviewTikTok();
   }
   const vod = plataformaSelecionada !== 'tiktok' && $('modo').value === 'vod';
-  const base = {url: url, plataforma: plataformaSelecionada, seg: $('seg').value, formato: plataformaSelecionada === 'tiktok' ? 'vertical_blur' : $('formato').value};
+  const base = {url: url, plataforma: plataformaSelecionada, seg: $('seg').value, formato: plataformaSelecionada === 'tiktok' ? 'vertical' : $('formato').value};
   const corpo = vod ? Object.assign(base, {qtd: $('qtd').value}) : Object.assign(base, {min: lerMinutos()});
   const res = await postar(vod ? '/iniciar_vod' : '/iniciar', corpo);
   if (!res.ok || !res.data.id) {
@@ -4831,6 +4860,18 @@ def args_formato(formato, leve=False, canal=None, idx=0, frase=None):
     if formato == "vertical_webcam":
         # Plano B quando a composição com webcam não cabe na memória.
         formato = "vertical_blur"
+    if formato == "vertical":
+        w, h = (540, 960) if leve else (VERT_W, VERT_H)
+        threads = 1 if leve else THREADS_FFMPEG
+        filtro = ("fps=30,scale=%d:%d:force_original_aspect_ratio=increase,crop=%d:%d,"
+                  "setsar=1,format=yuv420p[outv]") % (w, h, w, h)
+        return ["-filter_complex", filtro, "-map", "[outv]", "-map", "0:a:0?",
+                "-c:v", "libx264", "-preset", "ultrafast" if leve else "veryfast",
+                "-crf", "25" if leve else "23", "-pix_fmt", "yuv420p",
+                "-r", "30", "-vsync", "cfr", "-c:a", "aac", "-b:a", "128k",
+                "-ar", "48000", "-max_muxing_queue_size", "1024",
+                "-movflags", "+faststart", "-threads", str(threads),
+                "-filter_threads", "1", "-filter_complex_threads", "1", "-f", "mp4"]
     if formato != "vertical_blur":
         return ["-c", "copy"]
 
@@ -7277,7 +7318,7 @@ def iniciar():
     seg = ler_seg(dados)
     formato = ler_formato(dados)
     if _host_limpo(urlparse(url)) in HOSTS_TIKTOK:
-        formato = "vertical_blur"   # TikTok LIVE já é vertical: só existe o vertical desfocado
+        formato = "vertical"   # TikTok LIVE já é vertical: só existe o vertical, sem desfoque
 
     cota = int(math.ceil(minutos * 60 / seg))   # 1 clipe por trecho de `seg` segundos
     usuario = _auth_usuario_atual()
