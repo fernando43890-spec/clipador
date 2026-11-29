@@ -6293,11 +6293,23 @@ def api_tiktok_hls_iniciar():
         user_agent, extra_headers = cabecalhos_ffmpeg(headers)
         playlist = os.path.join(diretorio, "index.m3u8")
         segmentos = os.path.join(diretorio, "segmento_%05d.ts")
-        cmd = ["ffmpeg", "-nostdin", "-hide_banner", "-loglevel", "error",
+        # Não usar -c copy aqui: o TikTok pode entregar HEVC/AV1 ou áudio Opus,
+        # que alguns navegadores (principalmente Safari/iPhone) não decodificam
+        # dentro de MPEG-TS. Reencodamos para H.264 + AAC, combinação amplamente
+        # compatível com HLS nativo e hls.js.
+        cmd = ["ffmpeg", "-nostdin", "-hide_banner", "-loglevel", "warning",
                "-user_agent", user_agent, *extra_headers,
                "-protocol_whitelist", PROTOCOLOS, "-rw_timeout", "20000000",
-               "-i", stream_url, "-map", "0:v:0?", "-map", "0:a:0?", "-c", "copy",
-               "-f", "hls", "-hls_time", "4", "-hls_list_size", "6",
+               "-fflags", "+genpts", "-i", stream_url,
+               "-map", "0:v:0", "-map", "0:a:0?",
+               "-vf", "scale='min(1280,iw)':-2:flags=fast_bilinear,format=yuv420p",
+               "-c:v", "libx264", "-preset", "veryfast", "-tune", "zerolatency",
+               "-profile:v", "main", "-level", "3.1", "-r", "30",
+               "-g", "60", "-keyint_min", "60", "-sc_threshold", "0",
+               "-b:v", "2200k", "-maxrate", "2500k", "-bufsize", "4400k",
+               "-c:a", "aac", "-b:a", "128k", "-ar", "44100", "-ac", "2",
+               "-max_muxing_queue_size", "1024", "-avoid_negative_ts", "make_zero",
+               "-f", "hls", "-hls_time", "2", "-hls_list_size", "8",
                "-hls_flags", "delete_segments+append_list+omit_endlist+independent_segments",
                "-hls_segment_filename", segmentos, playlist]
         # Guardamos o stderr para diagnosticar encerramentos do FFmpeg no Railway.
