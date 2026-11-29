@@ -1887,6 +1887,34 @@ HTML = r"""
   body.pagina-lives .lives-sec { display:block !important; margin-top:26px; }
   body.pagina-lives .lives-sec .lives-titulo { font-size:1.35rem; }
 
+  /* Identidade visual exclusiva do TikTok LIVE */
+  body.modo-tiktok {
+    --bg:#050509; --surface:#101016; --surface-2:#181820; --input:#11111a;
+    --borda:rgba(37,244,238,.22); --borda-forte:rgba(37,244,238,.42);
+    --verde:#25f4ee; --verde-2:#ff4b78; --verde-esc:#fe2c55;
+    --grad:linear-gradient(100deg,#25f4ee 0%,#fe2c55 52%,#b51d63 100%);
+    --grad-titulo:linear-gradient(100deg,#25f4ee 0%,#ffffff 42%,#fe2c55 100%);
+    --mutado:#b8b8c7;
+    background:radial-gradient(ellipse at 8% -6%,rgba(37,244,238,.17),transparent 46%),radial-gradient(ellipse at 96% 0%,rgba(254,44,85,.19),transparent 42%),linear-gradient(180deg,#15101b 0%,rgba(5,5,9,0) 600px),var(--bg);
+  }
+  body.modo-tiktok::before { opacity:.16; }
+  body.modo-tiktok .brand-logo { box-shadow:0 0 0 1px rgba(37,244,238,.42),0 0 26px rgba(254,44,85,.22); }
+  body.modo-tiktok .brand-copy small { color:#ff7b9a; }
+  body.modo-tiktok .topbar, body.modo-tiktok .menu-site { background:linear-gradient(165deg,#17121d 0%,#08080e 76%); border-color:rgba(254,44,85,.25); }
+  body.modo-tiktok .menu-toggle { border-color:rgba(37,244,238,.35); background:#14131c; }
+  body.modo-tiktok .menu-toggle span { background:#25f4ee; }
+  body.modo-tiktok .menu-icon { background:rgba(37,244,238,.10); color:#25f4ee; }
+  body.modo-tiktok .menu-link:hover, body.modo-tiktok .menu-link:focus-visible, body.modo-tiktok .menu-link[aria-current="page"] { color:#fff; background:linear-gradient(100deg,rgba(37,244,238,.13),rgba(254,44,85,.12)); border-color:rgba(37,244,238,.28); }
+  body.modo-tiktok .menu-link:hover .menu-icon, body.modo-tiktok .menu-link[aria-current="page"] .menu-icon { background:rgba(254,44,85,.18); color:#ff7898; }
+  body.modo-tiktok .hero-card { background:linear-gradient(150deg,#191521,#0c0b12); border-color:rgba(37,244,238,.36); }
+  body.modo-tiktok .caixa, body.modo-tiktok .card-live { background:#101016; border-color:rgba(254,44,85,.24); }
+  body.modo-tiktok input, body.modo-tiktok select { background:#17151f; border-color:rgba(37,244,238,.35); }
+  body.modo-tiktok .btn-pix { background:linear-gradient(100deg,#25f4ee,#fe2c55); box-shadow:0 0 22px rgba(254,44,85,.24); }
+  body.modo-tiktok .btn-mini.sec:hover { border-color:#ff4b78; }
+  body.modo-tiktok button:focus-visible, body.modo-tiktok a:focus-visible, body.modo-tiktok summary:focus-visible { outline-color:#25f4ee; }
+  body.modo-tiktok .kick-only { display:none !important; }
+  body.modo-tiktok #grupo-modo, body.modo-tiktok #grupo-qtd, body.modo-tiktok #btn-testar { display:none !important; }
+
 </style>
 </head>
 <body>
@@ -1894,7 +1922,7 @@ HTML = r"""
     <div class="topbar-inner">
       <a class="brand" href="/" aria-label="Clipador de lives, página inicial">
         <img class="brand-logo" src="/logo.jpg" width="92" height="92" alt="Clipes das Lives" decoding="async" fetchpriority="high">
-        <span class="brand-copy"><strong>CLIPADOR</strong><small>Powered by Kick</small></span>
+        <span class="brand-copy"><strong>CLIPADOR</strong><small id="brand-platform">Powered by Kick</small></span>
       </a>
       <button type="button" class="menu-toggle" id="menu-toggle"
               aria-label="Abrir menu" aria-expanded="false" aria-controls="menu-site">
@@ -1906,7 +1934,7 @@ HTML = r"""
         <div class="menu-caption">Clipar por plataforma</div>
         <button type="button" class="menu-link" id="menu-clipar-kick" aria-current="page"><span class="menu-icon" aria-hidden="true">✂</span><span>Clipar Kick</span></button>
         <button type="button" class="menu-link" id="menu-clipar-tiktok"><span class="menu-icon" aria-hidden="true">♪</span><span>Clipar TikTok</span></button>
-        <a href="/lives" class="menu-link"><span class="menu-icon" aria-hidden="true">◉</span><span>Lives ao vivo na Kick</span></a>
+        <a href="/lives" class="menu-link kick-only" id="menu-lives-kick"><span class="menu-icon" aria-hidden="true">◉</span><span>Lives ao vivo na Kick</span></a>
         <a href="/biblioteca" class="menu-link"><span class="menu-icon" aria-hidden="true">▣</span><span>Minha Biblioteca</span></a>
         <a href="/conta" class="menu-link" id="menu-conta"><span class="menu-icon" aria-hidden="true">♙</span><span>Entrar / Criar conta</span></a>
         <div class="menu-separator" aria-hidden="true"></div>
@@ -1922,8 +1950,8 @@ HTML = r"""
     <div class="layout">
       <div class="col col-form">
         <section class="hero-card" id="clipador">
-          <h1 class="hero-titulo">Transforme lives em clipes de 1 minuto</h1>
-          <p class="hero-sub">Corte trechos marcantes de lives da <strong>Kick</strong> e do <strong>TikTok</strong> de forma fácil e rápida. Lives antigas continuam disponíveis na Kick.</p>
+          <h1 class="hero-titulo" id="hero-titulo">Transforme lives em clipes de 1 minuto</h1>
+          <p class="hero-sub" id="hero-sub">Corte trechos marcantes de lives da <strong>Kick</strong> de forma fácil e rápida. Lives antigas também estão disponíveis.</p>
 
           <div class="campo" hidden aria-hidden="true">
             <label for="plataforma">Plataforma</label>
@@ -2008,7 +2036,7 @@ HTML = r"""
         <div class="caixa vazio oculto" id="vazio">
           <svg viewBox="0 0 48 48" fill="none" aria-hidden="true"><rect x="5" y="9" width="38" height="30" rx="6" stroke="#aeb2c2" stroke-width="2"/><path d="M20 18.5v11l9-5.5z" fill="#58e879"/></svg>
           <strong>Seus clipes vão aparecer aqui</strong>
-          <span>Cole o link de uma live da Kick, escolha como cortar e toque em cortar.</span>
+          <span id="vazio-ajuda">Cole o link de uma live da Kick, escolha como cortar e toque em cortar.</span>
         </div>
 
         <div class="caixa oculto" id="lista"></div>
@@ -2034,7 +2062,7 @@ HTML = r"""
       </div>
     </div>
 
-    <section class="lives-sec" aria-labelledby="lives-titulo">
+    <section class="lives-sec kick-only" aria-labelledby="lives-titulo">
       <h2 class="lives-titulo" id="lives-titulo">Lives agora na Kick</h2>
       <div class="lives-layout" id="lives-layout">
         <div id="lives-destaque"></div>
@@ -2320,9 +2348,18 @@ function mostrarPreview() {
 }
 function atualizarPlataformaUI() {
   const tiktok = $('plataforma').value === 'tiktok';
+  document.body.classList.toggle('modo-tiktok', tiktok);
   $('grupo-modo').style.display = tiktok ? 'none' : 'block';
   $('url-label').textContent = tiktok ? 'Usuário do TikTok ou link da live' : 'Link da live ou vídeo';
   $('url').placeholder = tiktok ? '@usuario ou https://www.tiktok.com/@usuario/live' : 'https://kick.com/canal';
+  $('brand-platform').textContent = tiktok ? 'Powered by TikTok LIVE' : 'Powered by Kick';
+  $('hero-titulo').textContent = tiktok ? 'Transforme lives do TikTok em clipes' : 'Transforme lives em clipes de 1 minuto';
+  $('hero-sub').innerHTML = tiktok
+    ? 'Capture os melhores momentos das lives do <strong>TikTok</strong> de forma fácil e rápida.'
+    : 'Corte trechos marcantes de lives da <strong>Kick</strong> de forma fácil e rápida. Lives antigas também estão disponíveis.';
+  $('vazio-ajuda').textContent = tiktok
+    ? 'Informe o @usuário ou cole o link de uma live do TikTok para começar.'
+    : 'Cole o link de uma live da Kick, escolha como cortar e toque em cortar.';
   if (tiktok) $('modo').value = 'ao_vivo';
   trocarModo();
   mostrarPreview();
@@ -2846,6 +2883,9 @@ $('btn-mais').addEventListener('click', maisClipes);
 
   $('menu-clipar-kick').addEventListener('click', function () { selecionarPlataforma('kick'); });
   $('menu-clipar-tiktok').addEventListener('click', function () { selecionarPlataforma('tiktok'); });
+
+  // Mantém a aparência inicial sincronizada com a plataforma selecionada.
+  atualizarPlataformaUI();
 
   $('menu-feedback').addEventListener('click', function () {
     fecharMenu();
