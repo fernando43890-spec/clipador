@@ -151,6 +151,7 @@ PERFIS_TIKTOK = [
     {"nome": "isaffonti", "usuario": "isaffonti"},
     {"nome": "fernandahanzen", "usuario": "fernandahanzen"},
     {"nome": "mobzera", "usuario": "mobzera"},
+    {"nome": "_bradoock", "usuario": "_bradoock"},
 ]
 
 # Canais exibidos em "Lives agora na Kick". Edite aqui: o site pega esta lista automaticamente.
