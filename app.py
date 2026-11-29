@@ -2464,51 +2464,111 @@ async function iniciarPreviewTikTok() {
     if (!resposta.ok) throw new Error(dados.erro || 'Não foi possível preparar a live.');
     tiktokHlsToken = dados.token;
     const url = dados.playlist;
+
+    // Primeiro esperamos o navegador reconhecer a playlist e preparar o elemento
+    // de vídeo. No iPhone, chamar play() logo após definir src pode iniciar antes
+    // de o HLS nativo terminar de abrir a playlist/primeiro segmento.
+    const aguardarVideoPronto = new Promise(function(resolve, reject) {
+      let terminou = false;
+      const limpar = function() {
+        clearTimeout(timer);
+        tiktokVideo.removeEventListener('loadedmetadata', pronto);
+        tiktokVideo.removeEventListener('canplay', pronto);
+        tiktokVideo.removeEventListener('error', falhou);
+      };
+      const pronto = function() {
+        if (terminou) return;
+        terminou = true; limpar(); resolve();
+      };
+      const falhou = function() {
+        if (terminou) return;
+        terminou = true; limpar();
+        const e = tiktokVideo.error;
+        const codigos = {1:'MEDIA_ERR_ABORTED', 2:'MEDIA_ERR_NETWORK', 3:'MEDIA_ERR_DECODE', 4:'MEDIA_ERR_SRC_NOT_SUPPORTED'};
+        reject(new Error('Falha ao preparar vídeo: ' + (e ? (codigos[e.code] || ('código ' + e.code)) : 'erro de mídia')));
+      };
+      const timer = setTimeout(function() {
+        if (terminou) return;
+        terminou = true; limpar();
+        reject(new Error('O navegador não conseguiu preparar a playlist HLS a tempo.'));
+      }, 30000);
+      tiktokVideo.addEventListener('loadedmetadata', pronto);
+      tiktokVideo.addEventListener('canplay', pronto);
+      tiktokVideo.addEventListener('error', falhou);
+    });
+
     if (tiktokVideo.canPlayType('application/vnd.apple.mpegurl')) {
       tiktokVideo.src = url;
+      tiktokVideo.load();
     } else {
       const Hls = await carregarHlsJs();
       if (!Hls.isSupported()) throw new Error('Este navegador não oferece suporte a HLS.');
-      tiktokHls = new Hls({liveSyncDurationCount:3, lowLatencyMode:false, backBufferLength:15});
-      tiktokHls.loadSource(url);
-      tiktokHls.attachMedia(tiktokVideo);
-      tiktokHls.on(Hls.Events.ERROR, function(_event, data) {
-        if (data && data.fatal) {
-          const detalhe = [data.type, data.details, data.response && data.response.code ? ('HTTP ' + data.response.code) : '']
-            .filter(Boolean).join(' / ');
-          tiktokStatus.textContent = 'Erro HLS: ' + (detalhe || 'falha fatal do player');
-        }
+      tiktokHls = new Hls({
+        liveSyncDurationCount: 2,
+        liveMaxLatencyDurationCount: 5,
+        lowLatencyMode: false,
+        backBufferLength: 30,
+        maxBufferLength: 30,
+        manifestLoadingMaxRetry: 6,
+        levelLoadingMaxRetry: 6,
+        fragLoadingMaxRetry: 6
       });
+      const aguardarManifesto = new Promise(function(resolve, reject) {
+        const timer = setTimeout(function(){ reject(new Error('O player HLS não conseguiu ler a playlist.')); }, 30000);
+        tiktokHls.once(Hls.Events.MANIFEST_PARSED, function() { clearTimeout(timer); resolve(); });
+        tiktokHls.on(Hls.Events.ERROR, function(_event, data) {
+          if (data && data.fatal) {
+            clearTimeout(timer);
+            const detalhe = [data.type, data.details, data.response && data.response.code ? ('HTTP ' + data.response.code) : '']
+              .filter(Boolean).join(' / ');
+            reject(new Error('Erro HLS: ' + (detalhe || 'falha fatal do player')));
+          }
+        });
+      });
+      tiktokHls.attachMedia(tiktokVideo);
+      tiktokHls.loadSource(url);
+      await aguardarManifesto;
     }
-    await new Promise(function(resolve, reject) {
-      let finalizado = false;
+
+    await aguardarVideoPronto;
+    const aguardarReproducao = new Promise(function(resolve, reject) {
+      let terminou = false;
       const timer = setTimeout(function(){
-        if (finalizado) return;
-        finalizado = true;
-        reject(new Error('Tempo esgotado aguardando vídeo. Verifique se a playlist e os segmentos HLS estão chegando.'));
-      }, 25000);
-      tiktokVideo.addEventListener('playing', function() {
-        if (finalizado) return;
-        finalizado = true; clearTimeout(timer); resolve();
-      }, {once:true});
-      tiktokVideo.addEventListener('error', function() {
-        if (finalizado) return;
-        finalizado = true; clearTimeout(timer);
+        if (terminou) return;
+        terminou = true;
+        tiktokVideo.removeEventListener('playing', iniciou);
+        tiktokVideo.removeEventListener('error', falhou);
+        reject(new Error('O vídeo ficou pronto, mas não começou a reproduzir em 15 segundos.'));
+      }, 15000);
+      const iniciou = function() {
+        if (terminou) return;
+        terminou = true; clearTimeout(timer);
+        tiktokVideo.removeEventListener('error', falhou);
+        resolve();
+      };
+      const falhou = function() {
+        if (terminou) return;
+        terminou = true; clearTimeout(timer);
+        tiktokVideo.removeEventListener('playing', iniciou);
         const e = tiktokVideo.error;
-        const codigos = {1:'MEDIA_ERR_ABORTED (reprodução cancelada)', 2:'MEDIA_ERR_NETWORK (falha de rede ao buscar playlist/segmentos)', 3:'MEDIA_ERR_DECODE (o navegador não conseguiu decodificar o vídeo)', 4:'MEDIA_ERR_SRC_NOT_SUPPORTED (formato ou origem não suportados)'};
-        reject(new Error('Falha do vídeo: ' + (e ? (codigos[e.code] || ('código ' + e.code)) : 'erro sem código') + '. Confira os segmentos HLS no servidor.'));
-      }, {once:true});
+        const codigos = {1:'MEDIA_ERR_ABORTED', 2:'MEDIA_ERR_NETWORK', 3:'MEDIA_ERR_DECODE', 4:'MEDIA_ERR_SRC_NOT_SUPPORTED'};
+        reject(new Error('Falha do vídeo: ' + (e ? (codigos[e.code] || ('código ' + e.code)) : 'erro de mídia')));
+      };
+      tiktokVideo.addEventListener('playing', iniciou);
+      tiktokVideo.addEventListener('error', falhou);
       const tentativa = tiktokVideo.play();
-      if (tentativa && tentativa.catch) tentativa.catch(function(e){
-        if (finalizado) return;
-        finalizado = true; clearTimeout(timer);
+      if (tentativa && tentativa.catch) tentativa.catch(function(e) {
+        if (terminou) return;
+        terminou = true; clearTimeout(timer);
+        tiktokVideo.removeEventListener('playing', iniciou);
+        tiktokVideo.removeEventListener('error', falhou);
         reject(new Error('O navegador bloqueou a reprodução: ' + (e && e.name ? e.name : 'toque novamente em Assistir live')));
       });
     });
+    await aguardarReproducao;
     tiktokStatus.textContent = 'Reproduzindo @' + usuario + '. Você pode iniciar o corte; a live continuará tocando.';
   } catch (erro) {
     let mensagem = erro && erro.message ? erro.message : 'Não foi possível iniciar a reprodução desta live.';
-    // Se o player falhar, busca o diagnóstico do FFmpeg antes de encerrar a prévia.
     if (tiktokHlsToken) {
       try {
         const diagnostico = await fetch('/api/tiktok/hls/' + encodeURIComponent(tiktokHlsToken) + '/diagnostico', {cache:'no-store'});
@@ -2518,6 +2578,8 @@ async function iniciarPreviewTikTok() {
             ' | Segmentos gerados: ' + (info.segmentos == null ? 'não informado' : info.segmentos);
           if (info.ffmpeg) mensagem += '\nDetalhe FFmpeg: ' + info.ffmpeg;
           if (info.probe) mensagem += '\nCodec do segmento mais recente: ' + info.probe;
+          if (info.playlist) mensagem += '\nPlaylist HLS: ' + info.playlist;
+          if (info.segmentos_info) mensagem += '\nArquivos HLS: ' + info.segmentos_info;
         }
       } catch (_) {}
     }
@@ -6476,6 +6538,11 @@ def api_tiktok_hls_diagnostico(token):
     try:
         arquivos = sorted(Path(item["diretorio"]).glob("segmento_*.ts"))
         resultado["segmentos"] = len(arquivos)
+        resultado["segmentos_info"] = ", ".join("%s=%sB" % (a.name, a.stat().st_size) for a in arquivos[-5:])
+        caminho_playlist = os.path.join(item["diretorio"], "index.m3u8")
+        if os.path.isfile(caminho_playlist):
+            with open(caminho_playlist, "r", encoding="utf-8", errors="ignore") as f:
+                resultado["playlist"] = f.read()[-1800:].strip()
         if arquivos:
             # Examina o segmento mais recente, não apenas o primeiro da live.
             probe = subprocess.run(
