@@ -6278,16 +6278,55 @@ def api_tiktok_hls_iniciar():
                "-f", "hls", "-hls_time", "4", "-hls_list_size", "6",
                "-hls_flags", "delete_segments+append_list+omit_endlist+independent_segments",
                "-hls_segment_filename", segmentos, playlist]
-        processo = subprocess.Popen(cmd, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
-        limite = time.time() + 22
-        while time.time() < limite and not os.path.exists(playlist):
-            if processo.poll() is not None:
-                raise RuntimeError("O FFmpeg não conseguiu preparar o vídeo da live.")
-            time.sleep(0.25)
-        if not os.path.exists(playlist):
-            raise RuntimeError("A transmissão demorou para preparar o vídeo. Tente novamente.")
+        # Guardamos o stderr para diagnosticar encerramentos do FFmpeg no Railway.
+        log_ffmpeg = os.path.join(diretorio, "ffmpeg-preview.log")
+        with open(log_ffmpeg, "w", encoding="utf-8") as arquivo_log:
+            processo = subprocess.Popen(cmd, stdout=subprocess.DEVNULL, stderr=arquivo_log)
+
+        # O FFmpeg cria index.m3u8 quase imediatamente, antes de terminar o primeiro
+        # segmento. Só liberamos o player quando há EXTINF + um .ts real e não vazio.
+        limite = time.time() + 35
+        playlist_pronta = False
+        while time.time() < limite:
+            codigo = processo.poll()
+            if codigo is not None:
+                try:
+                    with open(log_ffmpeg, "r", encoding="utf-8", errors="ignore") as f:
+                        detalhe = f.read()[-900:]
+                except OSError:
+                    detalhe = ""
+                raise RuntimeError("FFmpeg encerrou antes do primeiro segmento (código %s). %s" % (codigo, detalhe))
+
+            if os.path.isfile(playlist):
+                try:
+                    with open(playlist, "r", encoding="utf-8", errors="ignore") as f:
+                        linhas_playlist = f.read().splitlines()
+                    nomes = [os.path.basename(x.strip()) for x in linhas_playlist
+                             if x.strip() and not x.lstrip().startswith("#")]
+                    tem_duracao = any(x.startswith("#EXTINF:") for x in linhas_playlist)
+                    tem_segmento = any(
+                        re.fullmatch(r"segmento_[0-9]{5}\.ts", nome)
+                        and os.path.isfile(os.path.join(diretorio, nome))
+                        and os.path.getsize(os.path.join(diretorio, nome)) > 0
+                        for nome in nomes
+                    )
+                    if tem_duracao and tem_segmento:
+                        playlist_pronta = True
+                        break
+                except OSError:
+                    pass
+            time.sleep(0.3)
+
+        if not playlist_pronta:
+            try:
+                with open(log_ffmpeg, "r", encoding="utf-8", errors="ignore") as f:
+                    detalhe = f.read()[-900:]
+            except OSError:
+                detalhe = ""
+            raise RuntimeError("A live não gerou o primeiro segmento em 35 segundos. " + detalhe)
+
         with PREVIEWS_TIKTOK_HLS_LOCK:
-            PREVIEWS_TIKTOK_HLS[token] = {"processo": processo, "diretorio": diretorio, "criado": time.time()}
+            PREVIEWS_TIKTOK_HLS[token] = {"processo": processo, "diretorio": diretorio, "criado": time.time(), "log": log_ffmpeg}
         return jsonify({"token": token, "playlist": "/api/tiktok/hls/" + token + "/index.m3u8"})
     except FileNotFoundError:
         shutil.rmtree(diretorio, ignore_errors=True)
@@ -6317,6 +6356,10 @@ def api_tiktok_hls_playlist(token):
         item = PREVIEWS_TIKTOK_HLS.get(token)
     if not item:
         return "Prévia encerrada.", 410
+    processo = item.get("processo")
+    if processo and processo.poll() is not None:
+        log.warning("preview TikTok HLS encerrou; token=%s codigo=%s", token[:6], processo.returncode)
+        return "A transmissão foi encerrada pelo servidor.", 502
     caminho = os.path.join(item["diretorio"], "index.m3u8")
     try:
         with open(caminho, "r", encoding="utf-8") as arquivo:
