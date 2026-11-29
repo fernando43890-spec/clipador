@@ -4221,49 +4221,8 @@ def _esc_filtro(txt):
     return str(txt).replace("\\", "\\\\").replace("'", "'\\''").replace(":", "\\:")
 
 
-def _texto_faixa(canal, idx, frase=None):
-    # Só exibe uma frase real identificada na fala ou no chat.
-    texto = re.sub(r"\\s+", " ", str(frase or "")).strip()
-    return (texto[:100], "") if texto else ("", "")
 
-
-def _filtros_faixa(canal, idx, frase=None, y0=0, largura=650):
-    """Desenha a frase real do chat em até duas linhas, centralizada na faixa verde.
-    y0 = onde a faixa começa no quadro (0 no layout com webcam; no desfocado a faixa fica no meio)."""
-    titulo, gancho = _texto_faixa(canal, idx, frase)
-    if not titulo:
-        return ""
-    for tam in (42, 36, 30, 26):
-        linhas = textwrap.wrap(titulo, max(8, int(largura / (0.70 * tam)))) or [titulo]
-        if len(linhas) <= 2:
-            break
-    linhas = linhas[:2]
-    alt_titulo = len(linhas) * tam * 1.2
-    topo = y0 + max(6, (LV_BANDA - alt_titulo) / 2)
-    fonte = _esc_filtro(FONTE_TITULO)
-    comuns = "fontfile='%s':expansion=none:x=(w-text_w)/2" % fonte
-    filtros = []
-    for k, linha in enumerate(linhas):
-        filtros.append("drawtext=%s:text='%s':fontsize=%d:fontcolor=white:borderw=3:bordercolor=black:y=%.0f"
-                       % (comuns, _esc_filtro(linha), tam, topo + k * tam * 1.2))
-    return ",".join(filtros)
-
-
-
-def _degrade_faixa(y0=0, altura=LV_BANDA, largura=LV_W, passos=48):
-    """Monta uma faixa em degradê horizontal do verde do Clipador até o preto."""
-    filtros = []
-    r0, g0, b0 = (0x58, 0xE8, 0x79)
-    for i in range(passos):
-        t = i / max(1, passos - 1)
-        r = round(r0 * (1 - t))
-        g = round(g0 * (1 - t))
-        b = round(b0 * (1 - t))
-        x1 = round(i * largura / passos)
-        x2 = round((i + 1) * largura / passos)
-        filtros.append("drawbox=x=%d:y=%d:w=%d:h=%d:color=0x%02x%02x%02x:t=fill" %
-                       (x1, y0, max(1, x2 - x1), altura, r, g, b))
-    return ",".join(filtros)
+# As antigas funções de faixa/frase foram removidas: o layout webcam agora é limpo, sem barra verde nem texto.
 
 
 def _grafo_webcam(canal, idx, frase=None):
