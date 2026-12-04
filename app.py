@@ -1972,6 +1972,89 @@ HTML = r"""
   @media (min-width: 900px) { .tiktok-previa-bloco .tiktok-live-card { max-width: 760px; } }
   .tiktok-perfil-card.selecionado { border-color: var(--verde); box-shadow: 0 0 0 1px var(--acc-soft), 0 10px 28px var(--acc-glow); }
 
+
+  /* ====================== acabamento e profundidade ====================== */
+  html { background: radial-gradient(rgba(160, 182, 214, .07) 1px, transparent 1.4px) 0 0 / 24px 24px, var(--bg); }
+  body {
+    background:
+      radial-gradient(1000px 560px at 0% -14%, var(--acc-glow), transparent 62%),
+      radial-gradient(900px 520px at 100% 0%, var(--acc-glow-2), transparent 60%);
+  }
+  body::before { opacity: .15; }
+  :root { --acc-glow-2: rgba(86, 242, 111, .07); }
+  body.modo-tiktok {
+    background:
+      radial-gradient(1000px 560px at 0% -14%, rgba(37, 244, 238, .16), transparent 62%),
+      radial-gradient(900px 520px at 100% 0%, rgba(254, 44, 85, .16), transparent 60%);
+  }
+  body.modo-tiktok::before { opacity: .08; }
+  body.modo-tiktok { --acc-glow-2: rgba(254, 44, 85, .08); }
+
+  .hero-card {
+    position: relative; overflow: hidden; border: 1px solid transparent;
+    background:
+      linear-gradient(180deg, rgba(255, 255, 255, .04), rgba(255, 255, 255, 0) 38%) padding-box,
+      linear-gradient(var(--surface), var(--surface)) padding-box,
+      linear-gradient(160deg, var(--verde), rgba(160, 182, 214, .16) 38%, rgba(160, 182, 214, .08)) border-box;
+    box-shadow: 0 30px 80px rgba(0, 0, 0, .42), 0 0 70px var(--acc-glow-2);
+  }
+  .hero-card::before {
+    content: ''; position: absolute; top: -90px; right: -70px; width: 260px; height: 260px; border-radius: 50%;
+    background: radial-gradient(circle, var(--acc-glow), transparent 68%); pointer-events: none;
+  }
+  .hero-card > * { position: relative; }
+  .hero-pill {
+    display: inline-flex; align-items: center; gap: 8px; margin: 0 0 14px; padding: 6px 12px 6px 10px;
+    border: 1px solid var(--borda-forte); border-radius: 99px; background: rgba(255, 255, 255, .04);
+    color: #d6deeb; font-size: .78rem; font-weight: 600;
+  }
+  .hero-pill i { width: 7px; height: 7px; border-radius: 50%; background: var(--live); box-shadow: 0 0 0 3px rgba(255, 77, 94, .22); }
+  .hero-tl { display: block; width: 100%; max-width: 340px; height: auto; margin: 0 0 16px; }
+  .tl-trilho { fill: var(--surface-2); }
+  .tl-clip { fill: var(--verde); }
+  .tl-tick { stroke: var(--borda-forte); stroke-width: 2; stroke-linecap: round; fill: none; }
+  .tl-cabeca { stroke: var(--live); stroke-width: 2.5; stroke-linecap: round; fill: none; }
+  .tl-cabeca-topo { fill: var(--live); }
+  .hero-titulo { text-shadow: 0 2px 30px rgba(0, 0, 0, .35); }
+  .passos li { background: linear-gradient(180deg, rgba(255, 255, 255, .05), rgba(255, 255, 255, .015)); }
+  .passos b { background: var(--verde); color: var(--acc-ink); }
+
+  .btn-principal { min-height: 58px; box-shadow: 0 1px 0 rgba(255, 255, 255, .4) inset, 0 12px 34px var(--acc-glow), 0 0 0 1px rgba(255, 255, 255, .06); }
+  .btn-principal:hover { box-shadow: 0 1px 0 rgba(255, 255, 255, .4) inset, 0 16px 44px var(--acc-glow), 0 0 0 1px rgba(255, 255, 255, .1); }
+
+  .beneficios { display: grid; gap: 10px; }
+  .beneficio {
+    display: flex; align-items: center; gap: 13px; padding: 14px 15px; border: 1px solid var(--borda); border-radius: 16px;
+    background: linear-gradient(180deg, rgba(255, 255, 255, .045), rgba(255, 255, 255, .012)), var(--surface);
+  }
+  .beneficio-icone {
+    flex: none; display: grid; place-items: center; width: 40px; height: 40px; border-radius: 12px;
+    background: var(--acc-soft); color: var(--verde); font-size: 1.15rem; box-shadow: inset 0 0 0 1px var(--acc-soft);
+  }
+  .beneficio strong { display: block; font-family: var(--display); font-size: .98rem; font-weight: 700; letter-spacing: -.01em; }
+  .beneficio span:not(.beneficio-icone) { display: block; margin-top: 2px; color: var(--mutado); font-size: .84rem; line-height: 1.45; }
+
+  .caixa, .card-live, .clipe-item, .modal {
+    background: linear-gradient(180deg, rgba(255, 255, 255, .04), rgba(255, 255, 255, .01)), var(--surface);
+  }
+  .live-card { background: linear-gradient(180deg, rgba(255, 255, 255, .04), rgba(255, 255, 255, .01)), var(--surface); }
+  .live-card:hover { transform: translateY(-2px); box-shadow: 0 14px 34px rgba(0, 0, 0, .35); }
+  .live-card.destaque { background: linear-gradient(180deg, var(--acc-soft), rgba(255, 255, 255, 0) 55%), var(--surface); }
+  .tiktok-perfil-card { background: linear-gradient(180deg, rgba(255, 255, 255, .04), rgba(255, 255, 255, .01)), var(--surface); }
+  .tiktok-perfil-card:hover { border-color: var(--borda-forte); }
+  body.modo-tiktok .tiktok-live-card { background: linear-gradient(180deg, var(--acc-soft), rgba(255, 255, 255, 0) 50%), var(--surface); }
+  .tiktok-live-card .live-info { margin-bottom: 10px; }
+  .tiktok-live-card .badge-live { position: static; }
+  .lives-titulo { padding-bottom: 12px; border-bottom: 1px solid var(--borda); }
+
+  .topbar { background-image: linear-gradient(180deg, rgba(255, 255, 255, .035), rgba(255, 255, 255, 0)); }
+  .brand-logo { box-shadow: 0 0 0 1px var(--verde), 0 0 24px var(--acc-glow); }
+  .menu-link[aria-current="page"] { background: linear-gradient(90deg, var(--acc-soft), rgba(255, 255, 255, 0)); }
+  .menu-help { background: linear-gradient(145deg, var(--acc-soft), rgba(255, 255, 255, .02)), var(--surface-2); }
+  @media (min-width: 900px) { .topbar { background: linear-gradient(180deg, #171e2b 0%, #10151e 100%); } }
+  .btn-drive { display: inline-block; padding: 13px 22px; border-radius: 13px; background: var(--grad); color: var(--acc-ink); font-family: var(--display); font-weight: 700; text-decoration: none; box-shadow: 0 10px 28px var(--acc-glow); }
+  .btn-drive:hover { filter: brightness(1.07); }
+  .aviso { padding-top: 22px; border-top: 1px solid var(--borda); }
 </style>
 </head>
 <body class="modo-kick">
@@ -2007,6 +2090,16 @@ HTML = r"""
     <div class="layout">
       <div class="col col-form">
         <section class="hero-card" id="clipador">
+          <span class="hero-pill"><i aria-hidden="true"></i>Kick e TikTok LIVE</span>
+          <svg class="hero-tl" viewBox="0 0 320 64" aria-hidden="true" focusable="false">
+            <path class="tl-tick" d="M10 54v6M42 54v6M74 54v6M106 54v6M138 54v6M170 54v6M202 54v6M234 54v6M266 54v6M298 54v6"/>
+            <rect class="tl-trilho" x="0" y="22" width="320" height="24" rx="12"/>
+            <rect class="tl-clip" x="26" y="22" width="52" height="24" rx="12"/>
+            <rect class="tl-clip" x="120" y="22" width="64" height="24" rx="12"/>
+            <rect class="tl-clip" x="228" y="22" width="44" height="24" rx="12"/>
+            <path class="tl-cabeca" d="M196 14V52"/>
+            <path class="tl-cabeca-topo" d="M188 4h16l-8 11z"/>
+          </svg>
           <h1 class="hero-titulo" id="hero-titulo">Transforme lives em clipes de 1 minuto</h1>
           <p class="hero-sub" id="hero-sub">Corte trechos marcantes de lives da <strong>Kick</strong> de forma fácil e rápida. Lives antigas também estão disponíveis.</p>
 
@@ -2122,6 +2215,12 @@ HTML = r"""
           <summary>Detalhes técnicos</summary>
           <pre id="diag">-</pre>
         </details>
+
+        <section class="beneficios" aria-label="Vantagens do Clipador">
+          <div class="beneficio"><span class="beneficio-icone" aria-hidden="true">▯</span><div><strong>Vertical 9:16</strong><span>Pronto para postar em Reels, Shorts e TikTok.</span></div></div>
+          <div class="beneficio"><span class="beneficio-icone" aria-hidden="true">◉</span><div><strong>Ao vivo, sem esperar</strong><span>Corte enquanto a live acontece, sem baixar nada.</span></div></div>
+          <div class="beneficio"><span class="beneficio-icone" aria-hidden="true">▣</span><div><strong>Biblioteca na sua nuvem</strong><span>Conecte o Google Drive e guarde seus clipes.</span></div></div>
+        </section>
       </div>
     </div>
 
@@ -2138,10 +2237,10 @@ HTML = r"""
       <div class="tiktok-previa-bloco" id="tiktok-previa-bloco">
       <h2 class="lives-titulo">Em destaque: a live mais assistida</h2>
       <article class="tiktok-live-card">
-        <div class="live-info" style="margin-bottom:10px">
+        <div class="live-info">
           <span class="avatar" aria-hidden="true">T</span>
           <div class="live-textos">
-            <div class="live-nome"><b id="tiktok-live-nome">@perfil</b><span class="badge-live" style="position:static">LIVE</span></div>
+            <div class="live-nome"><b id="tiktok-live-nome">@perfil</b><span class="badge-live">LIVE</span></div>
             <div class="live-titulo">A transmissão continua tocando enquanto você gera os clipes</div>
           </div>
         </div>
@@ -6384,12 +6483,14 @@ def _responder_pagina(modo="inicio"):
     g.nonce = secrets.token_urlsafe(16)
     pagina = PAGINA.replace("__NONCE__", g.nonce).replace("__OGIMG__", request.url_root + "logo.jpg")
     if modo == "lives":
-        pagina = pagina.replace("<body>", '<body class="pagina-lives">', 1)
+        pagina = pagina.replace('<body class="modo-kick">', '<body class="modo-kick pagina-lives">', 1)
         pagina = pagina.replace('<a href="/" class="menu-link" aria-current="page">', '<a href="/" class="menu-link">', 1)
-        pagina = pagina.replace('<a href="/lives" class="menu-link">', '<a href="/lives" class="menu-link" aria-current="page">', 1)
+        pagina = pagina.replace('<button type="button" class="menu-link" id="menu-clipar-kick" aria-current="page">', '<button type="button" class="menu-link" id="menu-clipar-kick">', 1)
+        pagina = pagina.replace('<a href="/lives" class="menu-link kick-only" id="menu-lives-kick">', '<a href="/lives" class="menu-link kick-only" id="menu-lives-kick" aria-current="page">', 1)
     elif modo == "biblioteca":
-        pagina = pagina.replace("<body>", '<body class="pagina-biblioteca">', 1)
+        pagina = pagina.replace('<body class="modo-kick">', '<body class="modo-kick pagina-biblioteca">', 1)
         pagina = pagina.replace('<a href="/" class="menu-link" aria-current="page">', '<a href="/" class="menu-link">', 1)
+        pagina = pagina.replace('<button type="button" class="menu-link" id="menu-clipar-kick" aria-current="page">', '<button type="button" class="menu-link" id="menu-clipar-kick">', 1)
         pagina = pagina.replace('<a href="/biblioteca" class="menu-link">', '<a href="/biblioteca" class="menu-link" aria-current="page">', 1)
         css = '''
   body.pagina-biblioteca .layout, body.pagina-biblioteca .lives-sec { display:none !important; }
@@ -6429,12 +6530,12 @@ def _responder_pagina(modo="inicio"):
         <div class="biblioteca-icone" aria-hidden="true">▣</div>
         <h2>Seus clipes</h2>
         <p id="drive-mensagem">Conecte seu Google Drive e gere clipes enquanto estiver conectado à sua conta do Clipador para enviá-los automaticamente.</p>
-        <p><a id="drive-conectar" href="/google/drive/connect" style="display:inline-block;padding:13px 20px;border-radius:11px;background:linear-gradient(90deg,#58e879,#a1f3a8);color:#07100a;font-weight:850;text-decoration:none">Conectar Google Drive</a></p>
+        <p><a id="drive-conectar" class="btn-drive" href="/google/drive/connect">Conectar Google Drive</a></p>
         <div id="drive-arquivos" class="drive-arquivos" aria-live="polite"><p>Carregando seus clipes...</p></div>
       </div>
     </section>
 '''
-        pagina = pagina.replace('    <section class="lives-sec"', bloco + '    <section class="lives-sec"', 1)
+        pagina = pagina.replace('    <section class="lives-sec kick-only"', bloco + '    <section class="lives-sec kick-only"', 1)
     # O menu é atualizado com o estado real da sessão do servidor. Assim, após
     # login/confirmação, o usuário vê "Minha conta" em vez de "Entrar / Criar conta".
     script_sessao = r'''<script nonce="__NONCE__">
