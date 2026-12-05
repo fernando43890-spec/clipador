@@ -3559,6 +3559,14 @@ $('btn-mais').addEventListener('click', maisClipes);
   function selecionarPlataforma(nome) {
     const seletor = $('plataforma');
     if (!seletor) return;
+
+    // Ao sair da tela exclusiva de Lives/Biblioteca, restaura o painel de clipping.
+    document.body.classList.remove('pagina-lives', 'pagina-biblioteca');
+    const linkLives = $('menu-lives-kick');
+    if (linkLives) linkLives.removeAttribute('aria-current');
+    const linkBiblioteca = document.querySelector('a[href="/biblioteca"]');
+    if (linkBiblioteca) linkBiblioteca.removeAttribute('aria-current');
+
     seletor.value = nome;
     atualizarPlataformaUI();
     $('url').value = '';
