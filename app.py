@@ -2106,6 +2106,87 @@ HTML = r"""
     .col { gap: 18px; }
     .hero-card { padding: 34px 30px; }
   }
+
+  /* REDESIGN ESTRUTURAL — dashboard Clipador */
+  :root { --dash-bg:#080d0b; --dash-panel:#101914; --dash-panel-2:#131f18; --dash-line:rgba(148,190,160,.14); --dash-text:#f2f7f3; --dash-muted:#91a197; }
+  html { scroll-behavior:smooth; }
+  body { background-color:var(--dash-bg); color:var(--dash-text); background-image:radial-gradient(900px 520px at 58% -15%,rgba(34,197,94,.10),transparent 65%),linear-gradient(145deg,#080d0b,#0b120e 55%,#080d0b); }
+  .topbar { position:fixed; z-index:1000; inset:0 auto 0 0; width:264px; height:100dvh; border:0; border-right:1px solid var(--dash-line); background:linear-gradient(180deg,#101a14 0%,#0b120e 100%); box-shadow:18px 0 55px rgba(0,0,0,.25); }
+  .topbar-inner { height:100%; width:100%; max-width:none; padding:27px 17px 20px; display:flex; flex-direction:column; align-items:stretch; justify-content:flex-start; gap:23px; }
+  .brand { width:100%; padding:5px 7px 18px; border-bottom:1px solid var(--dash-line); gap:12px; }
+  .brand-logo { width:54px!important; height:54px!important; border-radius:15px; object-fit:cover; }
+  .brand-copy strong { font-size:1.02rem; letter-spacing:.15em; }
+  .brand-copy small { color:#91a99a; font-size:.72rem; }
+  .menu-toggle { display:none!important; }
+  .menu-site { position:static!important; display:flex!important; visibility:visible!important; opacity:1!important; transform:none!important; width:100%!important; max-height:none!important; overflow:visible!important; padding:0!important; border:0!important; background:transparent!important; box-shadow:none!important; flex-direction:column; gap:7px; }
+  .menu-caption { margin:10px 0 4px; padding:0 11px; color:#71877a; font-size:.63rem; font-weight:800; letter-spacing:.15em; text-transform:uppercase; }
+  .menu-link { min-height:45px; width:100%; justify-content:flex-start; padding:0 12px; border-radius:12px; color:#b9c9bf; font-size:.86rem; font-weight:650; transition:background .18s,border-color .18s,color .18s; }
+  .menu-link:hover { background:rgba(58,190,99,.09); color:#fff; }
+  .menu-link[aria-current="page"] { color:#eaffef; background:linear-gradient(100deg,rgba(43,190,88,.20),rgba(43,190,88,.055)); border:1px solid rgba(74,222,128,.22); box-shadow:inset 3px 0 #42d66f; }
+  .menu-icon,.menu-brand-logo { border-radius:9px; }
+  .menu-separator { height:1px; background:var(--dash-line); margin:12px 4px; }
+  .menu-help { margin: auto 2px 0!important; padding:15px!important; border:1px solid rgba(74,222,128,.16); border-radius:15px; background:linear-gradient(145deg,rgba(34,197,94,.10),rgba(18,30,22,.8)); }
+  .menu-help strong { color:#e5f8e9; font-size:.82rem; }
+  .menu-help span { color:#91a397; font-size:.72rem; line-height:1.5; }
+  .btn-pix { width:100%; min-height:43px; justify-content:center; border-radius:12px; margin-top:auto; }
+  .wrap { width:calc(100% - 264px)!important; max-width:1500px!important; margin:0 0 0 264px!important; padding:36px clamp(22px,3vw,54px) 70px!important; }
+  .layout { display:grid!important; grid-template-columns:minmax(0,1.04fr) minmax(360px,.96fr)!important; align-items:start; gap:24px!important; max-width:1420px; margin:0 auto; }
+  .col { min-width:0; gap:20px!important; }
+  .hero-card { min-height:100%; padding:34px!important; border:1px solid rgba(74,222,128,.18)!important; border-radius:23px!important; background:linear-gradient(145deg,#142219 0%,#101914 58%,#0e1712 100%)!important; box-shadow:0 24px 70px rgba(0,0,0,.26),inset 0 1px rgba(255,255,255,.035)!important; }
+  .hero-card::after { background:rgba(34,197,94,.13)!important; }
+  .hero-pill { border:1px solid rgba(74,222,128,.2); background:rgba(34,197,94,.10); color:#a8f0ba; }
+  .hero-titulo { max-width:13ch!important; font-size:clamp(2.05rem,3.3vw,3.15rem)!important; line-height:1.04!important; letter-spacing:-.055em; }
+  .hero-sub { max-width:48ch; color:#a6b5aa; line-height:1.65; }
+  .passos { gap:9px; margin:24px 0 28px; }
+  .passos li { border:1px solid var(--dash-line); background:rgba(5,12,8,.25); border-radius:12px; padding:9px 10px; }
+  .campo { margin-bottom:17px; }
+  .campo label { color:#d9e8dd; font-size:.78rem; font-weight:750; letter-spacing:.015em; }
+  input,select,textarea { min-height:47px; border:1px solid rgba(148,190,160,.2)!important; background:#0a120d!important; color:#edf6ef!important; border-radius:12px!important; }
+  input:focus,select:focus,textarea:focus { border-color:#45d875!important; box-shadow:0 0 0 3px rgba(69,216,117,.12)!important; outline:0; }
+  .linha-2 { gap:13px; }
+  .btn-principal { min-height:52px; font-weight:850; letter-spacing:.01em; background:linear-gradient(110deg,#21a84f,#45db72)!important; color:#061109!important; border:0!important; box-shadow:0 12px 28px rgba(34,197,94,.19)!important; }
+  .btn-principal:hover { filter:brightness(1.07); transform:translateY(-1px); }
+  .caixa { border:1px solid var(--dash-line)!important; border-radius:19px!important; background:linear-gradient(145deg,#121c16,#0e1712)!important; box-shadow:0 15px 42px rgba(0,0,0,.18)!important; }
+  .col > .caixa, .col > section:not(.hero-card) { min-width:0; }
+  .live-card,.card-live { overflow:hidden; border:1px solid var(--dash-line)!important; border-radius:16px!important; background:#101a14!important; }
+  .live-card.destaque { border-color:rgba(74,222,128,.42)!important; box-shadow:0 12px 35px rgba(34,197,94,.09)!important; }
+  .biblioteca-pagina { max-width:1240px!important; }
+  .biblioteca-pagina .caixa { padding:22px; }
+  body.modo-tiktok { --dash-panel:#11151c; --dash-panel-2:#171d26; background-image:radial-gradient(850px 500px at 5% -10%,rgba(37,244,238,.10),transparent 62%),radial-gradient(850px 500px at 95% -10%,rgba(254,44,85,.10),transparent 62%),linear-gradient(145deg,#090d13,#0d1420 58%,#090d13); }
+  body.modo-tiktok .topbar { background:linear-gradient(180deg,#151922,#0d1119); }
+  body.modo-tiktok .menu-link[aria-current="page"] { background:linear-gradient(100deg,rgba(37,244,238,.14),rgba(254,44,85,.09)); border-color:rgba(37,244,238,.25); box-shadow:inset 3px 0 #25f4ee; }
+  body.modo-tiktok .hero-card { border-color:rgba(37,244,238,.2)!important; background:linear-gradient(145deg,#18202a,#121821 60%,#17151d)!important; }
+  @media(max-width:1100px) and (min-width:900px) { .layout { grid-template-columns:minmax(0,1fr) minmax(300px,.85fr)!important; } .hero-card { padding:25px!important; } }
+  @media(max-width:899px) {
+    .topbar { position:sticky; inset:auto; width:100%; height:auto; border-right:0; border-bottom:1px solid var(--dash-line); }
+    .topbar-inner { height:auto; padding:10px 15px; flex-direction:row; align-items:center; gap:10px; }
+    .brand { width:auto; padding:0; border:0; margin-right:auto; }
+    .brand-logo { width:43px!important; height:43px!important; }
+    .menu-toggle { display:flex!important; }
+    .menu-site { position:absolute!important; top:calc(100% + 1px)!important; left:0!important; width:min(50vw,330px)!important; min-width:245px!important; max-height:calc(100dvh - 85px)!important; overflow-y:auto!important; padding:14px 12px!important; border:1px solid var(--dash-line)!important; border-top:0!important; border-radius:0 0 17px 0!important; background:#101a14!important; box-shadow:18px 25px 45px rgba(0,0,0,.4)!important; visibility:hidden!important; opacity:0!important; transform:translateX(-12px)!important; pointer-events:none; }
+    .menu-site.aberto { display:flex!important; visibility:visible!important; opacity:1!important; transform:translateX(0)!important; pointer-events:auto; }
+    .menu-site.ativo,.menu-site.open { visibility:visible!important; opacity:1!important; transform:translateX(0)!important; pointer-events:auto; }
+    .btn-pix { width:auto; min-height:40px; padding:0 11px; margin:0; font-size:.72rem; }
+    .wrap { width:100%!important; max-width:none!important; margin:0!important; padding:20px 15px 55px!important; }
+    .layout { grid-template-columns:1fr!important; gap:18px!important; }
+    .hero-card { padding:24px 19px!important; }
+    .hero-titulo { max-width:17ch!important; font-size:clamp(2rem,8vw,2.7rem)!important; }
+  }
+  @media(max-width:520px) {
+    .menu-site { width:50vw!important; min-width:0!important; padding:12px 8px!important; }
+    .menu-link { min-height:43px; gap:6px; padding:0 7px; font-size:.73rem; }
+    .menu-caption { padding-left:7px; font-size:.57rem; }
+    .menu-help { padding:10px!important; }
+    .menu-help strong { font-size:.7rem; }
+    .menu-help span { font-size:.64rem; }
+    .btn-pix span { display:none; }
+    .btn-pix { width:40px; min-width:40px; padding:0; }
+    .wrap { padding-left:12px!important; padding-right:12px!important; }
+    .hero-card { padding:21px 15px!important; }
+    .passos { display:grid; grid-template-columns:1fr; }
+    .linha-2 { grid-template-columns:1fr 1fr; }
+  }
+
   body.modo-tiktok { background-image: radial-gradient(850px 500px at 5% -10%,rgba(37,244,238,.1),transparent 62%),radial-gradient(850px 500px at 95% -10%,rgba(254,44,85,.1),transparent 62%),linear-gradient(145deg,#090d13,#0d1420 58%,#090d13); }
 </style>
 </head>
