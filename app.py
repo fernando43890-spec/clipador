@@ -5420,36 +5420,95 @@ def frase_mais_repetida_chat(mensagens, inicio, fim):
         frase = frase[:97].rsplit(" ", 1)[0] + "..."
     return frase.upper()
 
-def achar_picos(tempos, duracao_s, quantidade, tamanho_clipe):
-    """Janela deslizante de 30s; pega os maiores picos sem sobrepor.
-    Retorna [(inicio_s, msgs)] do pico mais forte ao mais fraco."""
+def achar_picos(tempos, duracao_s, quantidade, tamanho_clipe, mensagens=None):
+    """Classifica janelas de 30s por volume do chat e, em empate, por reação/diversidade.
+
+    O valor retornado continua sendo a quantidade REAL de mensagens, para manter
+    compatibilidade com a interface e com o restante do pipeline.
+    """
     if not tempos or duracao_s <= 0:
         return []
+
     janela = 30
     n = int(duracao_s) + 1
     por_seg = [0] * (n + 1)
     for t in tempos:
-        i = int(t)
+        try:
+            i = int(float(t))
+        except (TypeError, ValueError):
+            continue
         if 0 <= i < n:
             por_seg[i] += 1
-    soma = [0] * (n + 2)
-    for i in range(n + 1):
-        soma[i + 1] = soma[i] + por_seg[i]
+
+    # Prepara os textos do chat uma única vez. A normalização impede que
+    # diferenças de maiúsculas/espaços contem como mensagens distintas.
+    eventos = []
+    reacao_re = re.compile(
+        r"(?:kkkk+|kkk+|😂|😭|🤣|🔥|💀|😱|👏|mds|wtf|carai|caralho|insano|clipa|[!?]{2,})",
+        re.IGNORECASE,
+    )
+    for m in mensagens or []:
+        if not isinstance(m, dict):
+            continue
+        try:
+            t = float(m.get("t", -1))
+        except (TypeError, ValueError):
+            continue
+        if not (0 <= t < n):
+            continue
+        texto = re.sub(r"https?://\S+", "", str(m.get("texto") or ""), flags=re.I)
+        texto = re.sub(r"\s+", " ", texto).strip().lower()
+        chave = re.sub(r"[^\wÀ-ÿ]+", " ", texto, flags=re.UNICODE).strip()
+        if len(chave) < 2:
+            chave = texto
+        eventos.append((t, chave, bool(reacao_re.search(texto))))
+    eventos.sort(key=lambda x: x[0])
+
+    # Janela móvel O(duração + mensagens), sem revarrer o chat para cada segundo.
     pontos = []
+    esquerda = direita = 0
+    textos_ativos = {}
+    reacoes = 0
+    total = 0
     for i in range(n):
-        j = min(n, i + janela)
-        pontos.append((soma[j] - soma[i], i))
+        limite = min(float(n), float(i + janela))
+        while direita < len(eventos) and eventos[direita][0] < limite:
+            _, chave, tem_reacao = eventos[direita]
+            total += 1
+            textos_ativos[chave] = textos_ativos.get(chave, 0) + 1
+            if tem_reacao:
+                reacoes += 1
+            direita += 1
+        while esquerda < direita and eventos[esquerda][0] < i:
+            _, chave, tem_reacao = eventos[esquerda]
+            total -= 1
+            restantes = textos_ativos.get(chave, 0) - 1
+            if restantes > 0:
+                textos_ativos[chave] = restantes
+            else:
+                textos_ativos.pop(chave, None)
+            if tem_reacao:
+                reacoes -= 1
+            esquerda += 1
+
+        # Volume é o critério principal. Reações e variedade só desempatem
+        # janelas com o mesmo número de mensagens, evitando premiar spam.
+        quantidade_msgs = por_seg[i:min(n, i + janela)]
+        volume = sum(quantidade_msgs)
+        if volume:
+            pontos.append((volume, reacoes, len(textos_ativos), -i, i))
+
     pontos.sort(reverse=True)
     escolhidos = []
-    for score, i in pontos:
-        if score <= 0 or len(escolhidos) >= quantidade:
+    for volume, _reacoes, _diversidade, _desempate, i in pontos:
+        if volume <= 0 or len(escolhidos) >= quantidade:
             break
         centro = i + janela // 2
         ini = max(0, centro - tamanho_clipe // 2)
         if ini + tamanho_clipe > duracao_s:
             ini = max(0, duracao_s - tamanho_clipe)
         if all(abs(ini - e[0]) >= max(tamanho_clipe, 90) for e in escolhidos):
-            escolhidos.append((ini, score))
+            escolhidos.append((ini, volume))
     return escolhidos
 
 
@@ -5734,7 +5793,7 @@ def gravar_vod(job_id, url, tamanho_clipe, quantidade, formato="original"):
 
     # guarda até 60 picos, do mais forte ao mais fraco
     tempos = [m["t"] for m in mensagens_chat if isinstance(m, dict) and "t" in m]
-    ranking = achar_picos(tempos, dur, 60, tamanho_clipe)
+    ranking = achar_picos(tempos, dur, 60, tamanho_clipe, mensagens=mensagens_chat)
     if not ranking:
         atualizar_job(job_id, estado="erro", msg="Não achei momentos de destaque no chat.", diag="")
         return
@@ -6813,30 +6872,6 @@ def _atualizar_status_tiktok():
     return perfis
 
 
-def _ordenar_perfis_tiktok(perfis):
-    """Mantém lives primeiro e ordena as que estão ao vivo pelo público (maior para menor).
-
-    Perfis sem contagem válida ficam depois das lives com público conhecido;
-    offline e status incerto permanecem abaixo das transmissões online.
-    A ordenação é estável para não fazer os cards ficarem pulando quando há empate.
-    """
-    prioridade_status = {"online": 0, "offline": 1, "incerto": 2}
-
-    def chave(perfil):
-        status = perfil.get("status", "incerto")
-        publico = perfil.get("viewers")
-        publico_valido = (
-            isinstance(publico, (int, float))
-            and not isinstance(publico, bool)
-            and publico >= 0
-        )
-        if status == "online":
-            return (0, 0 if publico_valido else 1, -int(publico) if publico_valido else 0)
-        return (prioridade_status.get(status, 2), 0, 0)
-
-    return sorted(perfis, key=chave)
-
-
 @app.route("/api/tiktok/perfis/status")
 @limitar("tiktok_status", 30)
 def api_tiktok_status_perfis():
@@ -6863,8 +6898,6 @@ def api_tiktok_status_perfis():
         q = {k: v for k, v in p.items() if not k.startswith("_")}
         q["thumb"] = p["status"] == "online" and p["usuario"] in _TIKTOK_THUMBS
         publico.append(q)
-    # A API já entrega a mesma ordem usada na tela: lives com mais espectadores primeiro.
-    publico = _ordenar_perfis_tiktok(publico)
     resp = jsonify({"perfis": publico})
     resp.headers["Cache-Control"] = "no-store"
     return resp
