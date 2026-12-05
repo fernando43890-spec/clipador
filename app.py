@@ -2056,64 +2056,154 @@ HTML = r"""
   .btn-drive:hover { filter: brightness(1.07); }
   .aviso { padding-top: 22px; border-top: 1px solid var(--borda); }
 
-  /* ===== RECONSTRUÇÃO VISUAL: interface limpa e funcional ===== */
-  :root { --bg:#090d13; --surface:#111923; --surface-2:#182331; --input:#0c131c; --borda:rgba(170,190,215,.13); --borda-forte:rgba(170,190,215,.25); --texto:#f3f6fb; --mutado:#8998ac; --lateral:248px; }
-  body { background:#090d13; }
-  .hero-pill,.hero-tl,.hero-sub,.passos,.beneficios,.menu-caption,.menu-help,.menu-separator,.btn-pix,.fmt-linha,.campo .dica,.aviso,.rodape { display:none !important; }
-  .topbar { z-index:300; }
-  .brand { gap:10px; }
-  .brand-logo { width:42px; height:42px; border-radius:12px; object-fit:cover; }
-  .brand-copy strong { font-size:1rem; letter-spacing:.04em; }
-  .brand-copy small { font-size:.68rem; }
-  .menu-link { min-height:46px; border-radius:11px; }
-  .menu-link[aria-current="page"] { background:var(--acc-soft); }
-  .menu-icon { width:30px; height:30px; }
-  .wrap { padding-top:26px; }
-  .layout { gap:20px; align-items:start; }
-  .hero-card,.caixa,.card-live,.tiktok-live-card { border:1px solid var(--borda); border-radius:18px; background:linear-gradient(160deg,rgba(255,255,255,.035),transparent 42%),var(--surface); box-shadow:0 16px 40px rgba(0,0,0,.18); }
-  .hero-card { padding:clamp(18px,2.2vw,28px); }
-  .hero-titulo { margin:0 0 22px; font-family:var(--display); font-size:clamp(1.45rem,2.4vw,1.9rem); line-height:1.12; letter-spacing:-.035em; }
-  .campo { margin-bottom:16px; }
-  .campo label { display:block; margin-bottom:8px; color:#cbd5e2; font-size:.82rem; font-weight:650; }
-  input,select,textarea { min-height:48px; border:1px solid var(--borda-forte); border-radius:11px; background:var(--input); color:var(--texto); box-shadow:none; }
-  input:focus,select:focus,textarea:focus { outline:2px solid var(--acc-glow); border-color:var(--verde); }
-  .linha-2 { gap:12px; }
-  .btn-principal { min-height:52px; margin-top:4px; border-radius:12px; font-size:.96rem; letter-spacing:.005em; box-shadow:0 10px 28px var(--acc-glow); }
-  .col-res { display:grid; gap:14px; }
-  .caixa { padding:18px; }
-  .caixa.vazio { min-height:210px; align-items:center; justify-content:center; text-align:center; gap:12px; }
-  .caixa.vazio svg { width:42px; opacity:.75; }
-  .caixa.vazio strong { font-size:.96rem; }
-  .caixa.vazio span { max-width:250px; color:var(--mutado); font-size:.82rem; }
-  .status-topo { margin-bottom:12px; }
-  .lives-sec { margin-top:30px; }
-  .lives-titulo { margin:0 0 16px; font-family:var(--display); font-size:1.35rem; letter-spacing:-.02em; }
-  .live-card,.tiktok-perfil-card { border:1px solid var(--borda); border-radius:15px; overflow:hidden; }
-  .live-card:hover,.tiktok-perfil-card:hover { border-color:var(--borda-forte); }
-  .live-card.destaque { border-color:var(--acc-glow); }
-  .modal { border:1px solid var(--borda-forte); border-radius:18px; }
-  @media (max-width:899px) {
-    .topbar { position:sticky; top:0; padding-top:env(safe-area-inset-top); }
-    .topbar-inner { min-height:64px; padding:9px 14px; }
-    .menu-toggle { order:2; width:44px; height:44px; margin-left:auto; z-index:302; }
-    .menu-site { display:none; position:fixed; z-index:301; top:calc(64px + env(safe-area-inset-top)); bottom:0; left:0; width:min(82vw,310px); max-width:calc(100vw - 52px); padding:18px 12px calc(24px + env(safe-area-inset-bottom)); overflow-y:auto; align-content:start; gap:7px; background:#111923; border:1px solid var(--borda); border-left:0; border-radius:0 18px 0 0; box-shadow:22px 0 60px rgba(0,0,0,.58); }
-    .menu-site.aberto { display:grid; }
-    body.menu-aberto::after { content:""; position:fixed; z-index:299; inset:0; background:rgba(2,5,9,.72); pointer-events:auto; }
-    .wrap { padding:18px 13px calc(32px + env(safe-area-inset-bottom)); }
-    .layout { grid-template-columns:minmax(0,1fr); gap:14px; }
-    .hero-card { padding:19px 15px; }
-    .hero-titulo { margin-bottom:19px; }
-    .col-res { min-width:0; }
-    .lives-sec { margin-top:24px; }
+  /* ===== Clipador: redesign da interface principal ===== */
+  :root {
+    --bg: #090d12;
+    --surface: #111923;
+    --surface-2: #172331;
+    --input: #0b121a;
+    --borda: rgba(164, 184, 207, .13);
+    --borda-forte: rgba(164, 184, 207, .23);
+    --texto: #f4f7fb;
+    --mutado: #8b9aab;
+    --lateral: 252px;
   }
-  @media (min-width:900px) {
-    .topbar { position:fixed; inset:0 auto 0 0; z-index:300; width:var(--lateral); height:100vh; height:100dvh; padding:0; background:#111923; border-right:1px solid var(--borda); }
-    .topbar-inner { display:flex; flex-direction:column; align-items:stretch; justify-content:flex-start; gap:0; height:100%; padding:24px 15px; }
-    .brand { padding:4px 7px 22px; border-bottom:1px solid var(--borda); }
-    .menu-toggle { display:none; }
-    .menu-site { display:grid; position:static; width:100%; padding:18px 0 0; gap:5px; overflow:visible; border:0; background:transparent; box-shadow:none; }
-    .wrap { width:calc(100% - var(--lateral)); max-width:1640px; margin:0 0 0 var(--lateral); padding:30px clamp(22px,3vw,48px) 48px; }
-    .layout { grid-template-columns:minmax(0,1.04fr) minmax(0,.96fr); max-width:1500px; margin:0 auto; gap:20px; }
+  html { background: var(--bg); }
+  body { min-height: 100vh; background: radial-gradient(900px 520px at 75% -15%, rgba(88,232,121,.075), transparent 65%), var(--bg); }
+
+  /* Retira somente conteúdo promocional/explicativo. Os elementos usados pelo JS continuam no DOM. */
+  .hero-pill, .hero-tl, .hero-sub, .passos, .beneficios,
+  .menu-caption, .menu-help, .menu-separator, .btn-pix,
+  .fmt-linha, .campo .dica, .aviso, .rodape { display: none !important; }
+
+  /* Navegação desktop */
+  .topbar { z-index: 1000; }
+  .topbar-inner { box-sizing: border-box; }
+  .brand { gap: 11px; }
+  .brand-logo { width: 48px; height: 48px; border-radius: 14px; }
+  .brand-copy strong { font-size: 1.02rem; letter-spacing: .055em; }
+  .brand-copy small { font-size: .68rem; }
+  .menu-link { min-height: 46px; border-radius: 11px; font-size: .9rem; }
+  .menu-link[aria-current="page"] { color: var(--texto); background: var(--acc-soft); }
+  .menu-icon { width: 30px; height: 30px; }
+
+  /* Conteúdo: formulário e resultado lado a lado */
+  .wrap { box-sizing: border-box; padding-top: 30px; }
+  .layout { display: grid; grid-template-columns: minmax(0, 1.06fr) minmax(320px, .94fr); gap: 20px; align-items: start; }
+  .col { gap: 16px; }
+  .hero-card, .caixa, .card-live, .tiktok-live-card {
+    background: linear-gradient(145deg, rgba(255,255,255,.025), transparent 48%), var(--surface);
+    border: 1px solid var(--borda);
+    border-radius: 18px;
+    box-shadow: 0 14px 36px rgba(0,0,0,.2);
+  }
+  .hero-card {
+    display: grid;
+    grid-template-columns: minmax(0,1fr) minmax(0,1fr);
+    gap: 15px 13px;
+    padding: 25px;
+  }
+  .hero-titulo {
+    grid-column: 1 / -1;
+    margin: 0 0 5px;
+    font-size: clamp(1.55rem, 2.2vw, 2rem);
+    line-height: 1.12;
+    letter-spacing: -.04em;
+  }
+  .campo { min-width: 0; margin: 0; }
+  #url-label, #url { width: 100%; }
+  #url { grid-column: 1 / -1; }
+  .hero-card > .campo:has(#url) { grid-column: 1 / -1; }
+  .hero-card > .campo:has(#qualidade) { grid-column: 1 / -1; }
+  .hero-card > .campo:has(#grupo-qtd) { grid-column: 1 / -1; }
+  .hero-card > .linha-2 { display: contents; }
+  .campo label { display: block; margin: 0 0 8px; color: #c6d1df; font-size: .79rem; font-weight: 650; }
+  input, select, textarea {
+    box-sizing: border-box;
+    width: 100%;
+    min-height: 47px;
+    padding: 11px 13px;
+    border: 1px solid var(--borda-forte);
+    border-radius: 11px;
+    background: var(--input);
+    color: var(--texto);
+    box-shadow: none;
+  }
+  input:focus, select:focus, textarea:focus { outline: 2px solid var(--acc-glow); outline-offset: 1px; border-color: var(--verde); }
+  .btn-principal { grid-column: 1 / -1; min-height: 51px; margin: 2px 0 0; border-radius: 12px; font-size: .95rem; box-shadow: 0 10px 26px var(--acc-glow); }
+  .col-res { display: grid; gap: 14px; min-width: 0; }
+  .caixa { padding: 19px; }
+  .caixa.vazio { min-height: 250px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 12px; text-align: center; }
+  .caixa.vazio svg { width: 43px; height: 43px; opacity: .72; }
+  .caixa.vazio strong { color: var(--texto); font-size: .98rem; }
+  .caixa.vazio span { max-width: 240px; color: var(--mutado); font-size: .82rem; }
+  .status-topo { margin-bottom: 12px; }
+  .lives-sec { max-width: 1500px; margin: 28px auto 0; }
+  .lives-titulo { margin: 0 0 15px; font-size: 1.28rem; font-weight: 750; letter-spacing: -.025em; }
+  .live-card, .tiktok-perfil-card { overflow: hidden; border: 1px solid var(--borda); border-radius: 15px; background: var(--surface); }
+  .live-card:hover, .tiktok-perfil-card:hover { border-color: var(--borda-forte); }
+  .live-card.destaque { border-color: var(--verde); }
+  .tiktok-live-card { padding: 15px; }
+  .modal { border: 1px solid var(--borda-forte); border-radius: 18px; }
+
+  /* Celular: cabeçalho compacto + gaveta real acima do conteúdo */
+  @media (max-width: 899px) {
+    .topbar { position: sticky; top: 0; z-index: 1000; padding-top: env(safe-area-inset-top); background: rgba(9,13,18,.97); backdrop-filter: blur(16px); }
+    .topbar-inner { min-height: 64px; padding: 8px 13px; }
+    .brand-logo { width: 42px; height: 42px; }
+    .menu-toggle { order: 2; position: relative; z-index: 1003; width: 46px; height: 46px; margin-left: auto; touch-action: manipulation; }
+    .menu-site {
+      display: none;
+      position: fixed;
+      z-index: 1002;
+      top: calc(64px + env(safe-area-inset-top));
+      bottom: auto;
+      left: 0;
+      height: calc(100dvh - 64px - env(safe-area-inset-top));
+      max-height: calc(100vh - 64px - env(safe-area-inset-top));
+      width: min(82vw, 315px);
+      max-width: calc(100vw - 48px);
+      box-sizing: border-box;
+      padding: 18px 12px calc(24px + env(safe-area-inset-bottom));
+      overflow-y: auto;
+      align-content: start;
+      gap: 7px;
+      background: #111923;
+      border: 1px solid var(--borda);
+      border-left: 0;
+      border-radius: 0 17px 0 0;
+      box-shadow: 22px 0 55px rgba(0,0,0,.55);
+      -webkit-overflow-scrolling: touch;
+    }
+    .menu-site.aberto { display: grid !important; animation: clipador-gaveta .18s ease-out both; }
+    @keyframes clipador-gaveta { from { opacity: 0; transform: translateX(-12px); } to { opacity: 1; transform: translateX(0); } }
+    body.menu-aberto::after { content: ""; position: fixed; z-index: 999; inset: 0; background: rgba(0,0,0,.62); pointer-events: auto; }
+    .wrap { width: 100%; margin: 0; padding: 17px 13px calc(30px + env(safe-area-inset-bottom)); }
+    .layout { grid-template-columns: minmax(0,1fr); gap: 14px; }
+    .hero-card { grid-template-columns: minmax(0,1fr) minmax(0,1fr); gap: 13px 10px; padding: 18px 15px; }
+    .hero-titulo { font-size: 1.55rem; margin-bottom: 3px; }
+    .campo label { font-size: .76rem; }
+    .campo#grupo-modo, .campo:has(#min) { min-width: 0; }
+    .hero-card > .campo:has(#url), .hero-card > .campo:has(#qualidade), .btn-principal { grid-column: 1 / -1; }
+    .hero-card > .campo#grupo-modo { grid-column: 1 / -1; }
+    .hero-card > .linha-2 { display: grid; grid-column: 1 / -1; grid-template-columns: repeat(2,minmax(0,1fr)); gap: 10px; }
+    .hero-card > .linha-2 .campo { min-width: 0; }
+    .col-res { min-width: 0; }
+    .caixa.vazio { min-height: 170px; }
+    .lives-sec { margin-top: 23px; }
+  }
+  @media (min-width: 900px) {
+    .topbar { position: fixed; inset: 0 auto 0 0; z-index: 1000; width: var(--lateral); height: 100vh; height: 100dvh; padding: 0; background: #111923; border-right: 1px solid var(--borda); }
+    .topbar-inner { display: flex; flex-direction: column; align-items: stretch; justify-content: flex-start; gap: 0; height: 100%; padding: 24px 15px 20px; }
+    .brand { padding: 4px 7px 22px; border-bottom: 1px solid var(--borda); }
+    .menu-toggle { display: none; }
+    .menu-site { display: grid; position: static; width: 100%; padding: 18px 0 0; gap: 5px; overflow: visible; border: 0; background: transparent; box-shadow: none; }
+    .wrap { width: calc(100% - var(--lateral)); max-width: 1700px; margin: 0 0 0 var(--lateral); padding: 30px clamp(22px,3vw,48px) 48px; }
+    .layout { max-width: 1520px; margin: 0 auto; }
+  }
+  @media (max-width: 380px) {
+    .hero-card { padding: 16px 12px; }
+    .hero-card > .linha-2 { grid-template-columns: minmax(0,1fr); }
   }
 
 </style>
@@ -2259,7 +2349,7 @@ HTML = r"""
         <div class="caixa vazio oculto" id="vazio">
           <svg viewBox="0 0 48 48" fill="none" aria-hidden="true"><rect x="5" y="9" width="38" height="30" rx="6" stroke="#aeb2c2" stroke-width="2"/><path d="M20 18.5v11l9-5.5z" fill="#58e879"/></svg>
           <strong>Seus clipes vão aparecer aqui</strong>
-          <span id="vazio-ajuda">Seus clipes aparecerão aqui.</span>
+          <span id="vazio-ajuda"> </span>
         </div>
 
         <div class="caixa oculto" id="lista"></div>
@@ -2623,13 +2713,13 @@ function atualizarPlataformaUI() {
   $('url-label').textContent = tiktok ? 'Usuário do TikTok ou link da live' : 'Link da live ou vídeo';
   $('url').placeholder = tiktok ? '@usuario ou https://www.tiktok.com/@usuario/live' : 'https://kick.com/canal';
   $('brand-platform').textContent = tiktok ? 'Powered by TikTok LIVE' : 'Powered by Kick';
-  $('hero-titulo').textContent = tiktok ? 'Transforme lives do TikTok em clipes' : 'Criar clipe';
+  $('hero-titulo').textContent = 'Criar clipe';
   $('hero-sub').innerHTML = tiktok
     ? 'Capture os melhores momentos das lives do <strong>TikTok</strong> de forma fácil e rápida.'
     : 'Corte trechos marcantes de lives da <strong>Kick</strong> de forma fácil e rápida. Lives antigas também estão disponíveis.';
   $('vazio-ajuda').textContent = tiktok
-    ? 'Informe o @usuário ou cole o link de uma live do TikTok para começar.'
-    : 'Seus clipes aparecerão aqui.';
+    ? ' '
+    : ' ';
   if (tiktok) {
     $('modo').value = 'ao_vivo';
     $('card-live').style.display = 'none';
@@ -6602,7 +6692,7 @@ def _responder_pagina(modo="inicio"):
         bloco = '''
     <section class="biblioteca-pagina" aria-labelledby="biblioteca-titulo">
       <div class="biblioteca-topo">
-        <div><h1 id="biblioteca-titulo">Minha Biblioteca</h1><p class="biblioteca-sub">Seus clipes guardados na sua própria nuvem.</p></div>
+        <div><h1 id="biblioteca-titulo">Biblioteca</h1><p class="biblioteca-sub">Seus clipes guardados na sua própria nuvem.</p></div>
         <div class="biblioteca-status" id="drive-status"><i aria-hidden="true"></i> Verificando Google Drive...</div>
       </div>
       <div class="biblioteca-vazio">
@@ -6616,7 +6706,7 @@ def _responder_pagina(modo="inicio"):
 '''
         pagina = pagina.replace('    <section class="lives-sec kick-only"', bloco + '    <section class="lives-sec kick-only"', 1)
     # O menu é atualizado com o estado real da sessão do servidor. Assim, após
-    # login/confirmação, o usuário vê "Minha conta" em vez de "Entrar / Criar conta".
+    # login/confirmação, o usuário vê "Minha conta" em vez de "Minha conta".
     script_sessao = r'''<script nonce="__NONCE__">
 (async function(){
   const link = document.getElementById('menu-conta');
@@ -6631,7 +6721,7 @@ def _responder_pagina(modo="inicio"):
       link.title = 'Conectado como ' + (dados.email || 'usuário');
       link.setAttribute('aria-label', 'Minha conta');
     } else {
-      if (texto) texto.textContent = 'Entrar / Criar conta';
+      if (texto) texto.textContent = 'Minha conta';
       link.removeAttribute('title');
       link.setAttribute('aria-label', 'Entrar ou criar conta');
     }
