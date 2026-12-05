@@ -2056,156 +2056,30 @@ HTML = r"""
   .btn-drive:hover { filter: brightness(1.07); }
   .aviso { padding-top: 22px; border-top: 1px solid var(--borda); }
 
-  /* ===== Clipador: redesign da interface principal ===== */
-  :root {
-    --bg: #090d12;
-    --surface: #111923;
-    --surface-2: #172331;
-    --input: #0b121a;
-    --borda: rgba(164, 184, 207, .13);
-    --borda-forte: rgba(164, 184, 207, .23);
-    --texto: #f4f7fb;
-    --mutado: #8b9aab;
-    --lateral: 252px;
-  }
-  html { background: var(--bg); }
-  body { min-height: 100vh; background: radial-gradient(900px 520px at 75% -15%, rgba(88,232,121,.075), transparent 65%), var(--bg); }
-
-  /* Retira somente conteúdo promocional/explicativo. Os elementos usados pelo JS continuam no DOM. */
-  .hero-pill, .hero-tl, .hero-sub, .passos, .beneficios,
-  .menu-caption, .menu-help, .menu-separator, .btn-pix,
-  .fmt-linha, .campo .dica, .aviso, .rodape { display: none !important; }
-
-  /* Navegação desktop */
-  .topbar { z-index: 1000; }
-  .topbar-inner { box-sizing: border-box; }
-  .brand { gap: 11px; }
-  .brand-logo { width: 48px; height: 48px; border-radius: 14px; }
-  .brand-copy strong { font-size: 1.02rem; letter-spacing: .055em; }
-  .brand-copy small { font-size: .68rem; }
-  .menu-link { min-height: 46px; border-radius: 11px; font-size: .9rem; }
-  .menu-link[aria-current="page"] { color: var(--texto); background: var(--acc-soft); }
-  .menu-icon { width: 30px; height: 30px; }
-
-  /* Conteúdo: formulário e resultado lado a lado */
-  .wrap { box-sizing: border-box; padding-top: 30px; }
-  .layout { display: grid; grid-template-columns: minmax(0, 1.06fr) minmax(320px, .94fr); gap: 20px; align-items: start; }
-  .col { gap: 16px; }
-  .hero-card, .caixa, .card-live, .tiktok-live-card {
-    background: linear-gradient(145deg, rgba(255,255,255,.025), transparent 48%), var(--surface);
-    border: 1px solid var(--borda);
-    border-radius: 18px;
-    box-shadow: 0 14px 36px rgba(0,0,0,.2);
-  }
-  .hero-card {
-    display: grid;
-    grid-template-columns: minmax(0,1fr) minmax(0,1fr);
-    gap: 15px 13px;
-    padding: 25px;
-  }
-  .hero-titulo {
-    grid-column: 1 / -1;
-    margin: 0 0 5px;
-    font-size: clamp(1.55rem, 2.2vw, 2rem);
-    line-height: 1.12;
-    letter-spacing: -.04em;
-  }
-  .campo { min-width: 0; margin: 0; }
-  #url-label, #url { width: 100%; }
-  #url { grid-column: 1 / -1; }
-  .hero-card > .campo:has(#url) { grid-column: 1 / -1; }
-  .hero-card > .campo:has(#qualidade) { grid-column: 1 / -1; }
-  .hero-card > .campo:has(#grupo-qtd) { grid-column: 1 / -1; }
-  .hero-card > .linha-2 { display: contents; }
-  .campo label { display: block; margin: 0 0 8px; color: #c6d1df; font-size: .79rem; font-weight: 650; }
-  input, select, textarea {
-    box-sizing: border-box;
-    width: 100%;
-    min-height: 47px;
-    padding: 11px 13px;
-    border: 1px solid var(--borda-forte);
-    border-radius: 11px;
-    background: var(--input);
-    color: var(--texto);
-    box-shadow: none;
-  }
-  input:focus, select:focus, textarea:focus { outline: 2px solid var(--acc-glow); outline-offset: 1px; border-color: var(--verde); }
-  .btn-principal { grid-column: 1 / -1; min-height: 51px; margin: 2px 0 0; border-radius: 12px; font-size: .95rem; box-shadow: 0 10px 26px var(--acc-glow); }
-  .col-res { display: grid; gap: 14px; min-width: 0; }
-  .caixa { padding: 19px; }
-  .caixa.vazio { min-height: 250px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 12px; text-align: center; }
-  .caixa.vazio svg { width: 43px; height: 43px; opacity: .72; }
-  .caixa.vazio strong { color: var(--texto); font-size: .98rem; }
-  .caixa.vazio span { max-width: 240px; color: var(--mutado); font-size: .82rem; }
-  .status-topo { margin-bottom: 12px; }
-  .lives-sec { max-width: 1500px; margin: 28px auto 0; }
-  .lives-titulo { margin: 0 0 15px; font-size: 1.28rem; font-weight: 750; letter-spacing: -.025em; }
-  .live-card, .tiktok-perfil-card { overflow: hidden; border: 1px solid var(--borda); border-radius: 15px; background: var(--surface); }
-  .live-card:hover, .tiktok-perfil-card:hover { border-color: var(--borda-forte); }
-  .live-card.destaque { border-color: var(--verde); }
-  .tiktok-live-card { padding: 15px; }
-  .modal { border: 1px solid var(--borda-forte); border-radius: 18px; }
-
-  /* Celular: cabeçalho compacto + gaveta real acima do conteúdo */
+  /* Menu mobile: gaveta realmente visível e acima do conteúdo (iOS/Android). */
   @media (max-width: 899px) {
-    .topbar { position: sticky; top: 0; z-index: 1000; padding-top: env(safe-area-inset-top); background: rgba(9,13,18,.97); backdrop-filter: blur(16px); }
-    .topbar-inner { min-height: 64px; padding: 8px 13px; }
-    .brand-logo { width: 42px; height: 42px; }
-    .menu-toggle { order: 2; position: relative; z-index: 1003; width: 46px; height: 46px; margin-left: auto; touch-action: manipulation; }
+    .topbar { position: sticky; top: 0; z-index: 2000; isolation: isolate; }
+    .topbar-inner { position: relative; z-index: 2001; }
+    .menu-toggle { display: inline-flex !important; position: relative; z-index: 2004; min-width: 46px; min-height: 46px; touch-action: manipulation; }
     .menu-site {
-      display: none;
-      position: fixed;
-      z-index: 1002;
-      top: calc(64px + env(safe-area-inset-top));
-      bottom: auto;
-      left: 0;
-      height: calc(100dvh - 64px - env(safe-area-inset-top));
-      max-height: calc(100vh - 64px - env(safe-area-inset-top));
-      width: min(82vw, 315px);
-      max-width: calc(100vw - 48px);
-      box-sizing: border-box;
-      padding: 18px 12px calc(24px + env(safe-area-inset-bottom));
-      overflow-y: auto;
-      align-content: start;
-      gap: 7px;
-      background: #111923;
-      border: 1px solid var(--borda);
-      border-left: 0;
-      border-radius: 0 17px 0 0;
-      box-shadow: 22px 0 55px rgba(0,0,0,.55);
-      -webkit-overflow-scrolling: touch;
+      display: none; position: fixed !important;
+      top: calc(70px + env(safe-area-inset-top)); bottom: 0; left: 0;
+      z-index: 2003 !important; width: min(78vw, 320px); max-width: calc(100vw - 56px);
+      height: auto; box-sizing: border-box; overflow-x: hidden; overflow-y: auto;
+      overscroll-behavior: contain; -webkit-overflow-scrolling: touch;
+      padding: 14px 12px max(24px, env(safe-area-inset-bottom));
+      align-content: start; gap: 6px; background: var(--surface);
+      border-right: 1px solid var(--borda); box-shadow: 18px 0 48px rgba(0,0,0,.55);
     }
-    .menu-site.aberto { display: grid !important; animation: clipador-gaveta .18s ease-out both; }
-    @keyframes clipador-gaveta { from { opacity: 0; transform: translateX(-12px); } to { opacity: 1; transform: translateX(0); } }
-    body.menu-aberto::after { content: ""; position: fixed; z-index: 999; inset: 0; background: rgba(0,0,0,.62); pointer-events: auto; }
-    .wrap { width: 100%; margin: 0; padding: 17px 13px calc(30px + env(safe-area-inset-bottom)); }
-    .layout { grid-template-columns: minmax(0,1fr); gap: 14px; }
-    .hero-card { grid-template-columns: minmax(0,1fr) minmax(0,1fr); gap: 13px 10px; padding: 18px 15px; }
-    .hero-titulo { font-size: 1.55rem; margin-bottom: 3px; }
-    .campo label { font-size: .76rem; }
-    .campo#grupo-modo, .campo:has(#min) { min-width: 0; }
-    .hero-card > .campo:has(#url), .hero-card > .campo:has(#qualidade), .btn-principal { grid-column: 1 / -1; }
-    .hero-card > .campo#grupo-modo { grid-column: 1 / -1; }
-    .hero-card > .linha-2 { display: grid; grid-column: 1 / -1; grid-template-columns: repeat(2,minmax(0,1fr)); gap: 10px; }
-    .hero-card > .linha-2 .campo { min-width: 0; }
-    .col-res { min-width: 0; }
-    .caixa.vazio { min-height: 170px; }
-    .lives-sec { margin-top: 23px; }
-  }
-  @media (min-width: 900px) {
-    .topbar { position: fixed; inset: 0 auto 0 0; z-index: 1000; width: var(--lateral); height: 100vh; height: 100dvh; padding: 0; background: #111923; border-right: 1px solid var(--borda); }
-    .topbar-inner { display: flex; flex-direction: column; align-items: stretch; justify-content: flex-start; gap: 0; height: 100%; padding: 24px 15px 20px; }
-    .brand { padding: 4px 7px 22px; border-bottom: 1px solid var(--borda); }
-    .menu-toggle { display: none; }
-    .menu-site { display: grid; position: static; width: 100%; padding: 18px 0 0; gap: 5px; overflow: visible; border: 0; background: transparent; box-shadow: none; }
-    .wrap { width: calc(100% - var(--lateral)); max-width: 1700px; margin: 0 0 0 var(--lateral); padding: 30px clamp(22px,3vw,48px) 48px; }
-    .layout { max-width: 1520px; margin: 0 auto; }
+    .menu-site.aberto { display: grid !important; visibility: visible !important; opacity: 1 !important; transform: none; }
+    body.menu-aberto::after { content: ""; position: fixed; inset: 0; z-index: 1998; background: rgba(4,6,10,.68); }
+    .menu-link { min-height: 52px; font-size: 1rem; }
   }
   @media (max-width: 380px) {
-    .hero-card { padding: 16px 12px; }
-    .hero-card > .linha-2 { grid-template-columns: minmax(0,1fr); }
+    .topbar-inner { gap: 8px; padding-left: 12px; padding-right: 12px; }
+    .brand-copy strong { font-size: .95rem; }
+    .menu-site { width: min(84vw, 310px); }
   }
-
 </style>
 </head>
 <body class="modo-kick">
@@ -2220,17 +2094,15 @@ HTML = r"""
         <span></span><span></span><span></span>
       </button>
       <nav class="menu-site" id="menu-site" aria-label="Menu principal">
-        
-        
-        
+        <a href="/" class="menu-link" aria-current="page"><span class="menu-icon" aria-hidden="true">⌂</span><span>Visão geral</span></a>
         <button type="button" class="menu-link" id="menu-clipar-kick" aria-current="page"><span class="menu-brand-logo kick" aria-hidden="true">K</span><span>Clipar Kick</span></button>
         <button type="button" class="menu-link" id="menu-clipar-tiktok"><span class="menu-brand-logo tiktok" aria-hidden="true">♪</span><span>Clipar TikTok</span></button>
-        <a href="/lives" class="menu-link kick-only" id="menu-lives-kick"><span class="menu-icon" aria-hidden="true">◉</span><span>Lives Kick</span></a>
-        <a href="/biblioteca" class="menu-link"><span class="menu-icon" aria-hidden="true">▣</span><span>Biblioteca</span></a>
-        <a href="/conta" class="menu-link" id="menu-conta"><span class="menu-icon" aria-hidden="true">♙</span><span>Minha conta</span></a>
-        <button type="button" id="menu-feedback" hidden></button>
-      </nav>
-      <button type="button" id="abrir-pix" hidden></button>
+        <a href="/lives" class="menu-link kick-only" id="menu-lives-kick"><span class="menu-icon" aria-hidden="true">◉</span><span>Lives ao vivo na Kick</span></a>
+        <a href="/biblioteca" class="menu-link"><span class="menu-icon" aria-hidden="true">▣</span><span>Minha Biblioteca</span></a>
+        <a href="/conta" class="menu-link" id="menu-conta"><span class="menu-icon" aria-hidden="true">♙</span><span>Entrar / Criar conta</span></a>
+        <button type="button" class="menu-link menu-feedback" id="menu-feedback"><span class="menu-icon" aria-hidden="true">✉</span><span>Enviar feedback</span></button>
+</nav>
+      <button type="button" class="btn-pix" id="abrir-pix"><i aria-hidden="true">♥</i><span>Ajude a manter o site no ar</span></button>
     </div>
   </header>
 
@@ -2238,26 +2110,7 @@ HTML = r"""
     <div class="layout">
       <div class="col col-form">
         <section class="hero-card" id="clipador">
-          <span class="hero-pill"><i aria-hidden="true"></i>Kick e TikTok LIVE</span>
-          <svg class="hero-tl" viewBox="0 0 320 64" aria-hidden="true" focusable="false">
-            <path class="tl-tick" d="M10 54v6M42 54v6M74 54v6M106 54v6M138 54v6M170 54v6M202 54v6M234 54v6M266 54v6M298 54v6"/>
-            <rect class="tl-trilho" x="0" y="22" width="320" height="24" rx="12"/>
-            <rect class="tl-clip" x="26" y="22" width="52" height="24" rx="12"/>
-            <rect class="tl-clip" x="120" y="22" width="64" height="24" rx="12"/>
-            <rect class="tl-clip" x="228" y="22" width="44" height="24" rx="12"/>
-            <path class="tl-cabeca" d="M196 14V52"/>
-            <path class="tl-cabeca-topo" d="M188 4h16l-8 11z"/>
-          </svg>
-          <h1 class="hero-titulo" id="hero-titulo">Criar clipe</h1>
-          <p class="hero-sub" id="hero-sub">Corte trechos marcantes de lives da <strong>Kick</strong> de forma fácil e rápida. Lives antigas também estão disponíveis.</p>
-
-          <ol class="passos" aria-label="Como funciona">
-            <li><b>1</b><span>Informe a live</span></li>
-            <li><b>2</b><span>Escolha o corte</span></li>
-            <li><b>3</b><span>Baixe os clipes</span></li>
-          </ol>
-
-          <div class="campo" hidden aria-hidden="true">
+<div class="campo" hidden aria-hidden="true">
             <label for="plataforma">Plataforma</label>
             <select id="plataforma" autocomplete="off">
               <option value="kick" selected>Kick</option>
@@ -2323,7 +2176,7 @@ HTML = r"""
           </div>
           <div class="campo fmt-linha">
             <div class="fmt-cel" id="fmt-cel" data-fmt="original" aria-hidden="true"><div class="fmt-prev"><i></i></div></div>
-            <p class="dica">Horizontal é o mais rápido, mas o início do corte pode variar alguns segundos. Vertical 9:16 reencoda o vídeo e demora mais; o modo desfocado preenche as laterais sem cortar a imagem. O modo com webcam põe a câmera em cima e o jogo ocupa todo o restante da tela (só em canais já configurados: __WEBCAMS__; nos outros sai o desfocado).</p>
+            <p class="dica"></p>
           </div>
 
           <button id="btn-gravar" type="button" class="btn-principal">Cortar meu vídeo</button>
@@ -2349,7 +2202,7 @@ HTML = r"""
         <div class="caixa vazio oculto" id="vazio">
           <svg viewBox="0 0 48 48" fill="none" aria-hidden="true"><rect x="5" y="9" width="38" height="30" rx="6" stroke="#aeb2c2" stroke-width="2"/><path d="M20 18.5v11l9-5.5z" fill="#58e879"/></svg>
           <strong>Seus clipes vão aparecer aqui</strong>
-          <span id="vazio-ajuda"> </span>
+          <span id="vazio-ajuda">Cole o link de uma live da Kick, escolha como cortar e toque em cortar.</span>
         </div>
 
         <div class="caixa oculto" id="lista"></div>
@@ -2372,13 +2225,7 @@ HTML = r"""
           <summary>Detalhes técnicos</summary>
           <pre id="diag">-</pre>
         </details>
-
-        <section class="beneficios" aria-label="Vantagens do Clipador">
-          <div class="beneficio"><span class="beneficio-icone" aria-hidden="true">▯</span><div><strong>Vertical 9:16</strong><span>Pronto para postar em Reels, Shorts e TikTok.</span></div></div>
-          <div class="beneficio"><span class="beneficio-icone" aria-hidden="true">◉</span><div><strong>Ao vivo, sem esperar</strong><span>Corte enquanto a live acontece, sem baixar nada.</span></div></div>
-          <div class="beneficio"><span class="beneficio-icone" aria-hidden="true">▣</span><div><strong>Biblioteca na sua nuvem</strong><span>Conecte o Google Drive e guarde seus clipes.</span></div></div>
-        </section>
-      </div>
+</div>
     </div>
 
     <section class="lives-sec kick-only" aria-labelledby="lives-titulo">
@@ -2713,13 +2560,13 @@ function atualizarPlataformaUI() {
   $('url-label').textContent = tiktok ? 'Usuário do TikTok ou link da live' : 'Link da live ou vídeo';
   $('url').placeholder = tiktok ? '@usuario ou https://www.tiktok.com/@usuario/live' : 'https://kick.com/canal';
   $('brand-platform').textContent = tiktok ? 'Powered by TikTok LIVE' : 'Powered by Kick';
-  $('hero-titulo').textContent = 'Criar clipe';
+  $('hero-titulo').textContent = tiktok ? 'Transforme lives do TikTok em clipes' : 'Transforme lives em clipes de 1 minuto';
   $('hero-sub').innerHTML = tiktok
     ? 'Capture os melhores momentos das lives do <strong>TikTok</strong> de forma fácil e rápida.'
     : 'Corte trechos marcantes de lives da <strong>Kick</strong> de forma fácil e rápida. Lives antigas também estão disponíveis.';
   $('vazio-ajuda').textContent = tiktok
-    ? ' '
-    : ' ';
+    ? 'Informe o @usuário ou cole o link de uma live do TikTok para começar.'
+    : 'Cole o link de uma live da Kick, escolha como cortar e toque em cortar.';
   if (tiktok) {
     $('modo').value = 'ao_vivo';
     $('card-live').style.display = 'none';
@@ -3535,7 +3382,9 @@ $('btn-mais').addEventListener('click', maisClipes);
     botao.setAttribute('aria-label', 'Abrir menu');
   }
 
-  botao.addEventListener('click', function () {
+  botao.addEventListener('click', function (ev) {
+    ev.preventDefault();
+    ev.stopPropagation();
     const aberto = !menu.classList.contains('aberto');
     menu.classList.toggle('aberto', aberto);
     document.body.classList.toggle('menu-aberto', aberto);
@@ -3548,6 +3397,8 @@ $('btn-mais').addEventListener('click', maisClipes);
     if (menu.classList.contains('aberto') && !menu.contains(ev.target) && !botao.contains(ev.target)) fecharMenu();
   });
 
+  menu.addEventListener('click', function (ev) { ev.stopPropagation(); });
+
   menu.querySelectorAll('a').forEach(function (link) {
     link.addEventListener('click', function () {
       menu.querySelectorAll('a').forEach(function (item) { item.removeAttribute('aria-current'); });
@@ -3557,16 +3408,14 @@ $('btn-mais').addEventListener('click', maisClipes);
   });
 
   function selecionarPlataforma(nome) {
+    // Em /lives e /biblioteca o formulário de clipagem não existe visualmente.
+    // Volta para a página inicial e preserva a plataforma escolhida na URL.
+    if (window.location.pathname !== '/') {
+      window.location.href = '/?plataforma=' + encodeURIComponent(nome);
+      return;
+    }
     const seletor = $('plataforma');
     if (!seletor) return;
-
-    // Ao sair da tela exclusiva de Lives/Biblioteca, restaura o painel de clipping.
-    document.body.classList.remove('pagina-lives', 'pagina-biblioteca');
-    const linkLives = $('menu-lives-kick');
-    if (linkLives) linkLives.removeAttribute('aria-current');
-    const linkBiblioteca = document.querySelector('a[href="/biblioteca"]');
-    if (linkBiblioteca) linkBiblioteca.removeAttribute('aria-current');
-
     seletor.value = nome;
     atualizarPlataformaUI();
     $('url').value = '';
@@ -3593,12 +3442,22 @@ $('btn-mais').addEventListener('click', maisClipes);
   $('menu-clipar-kick').addEventListener('click', function () { selecionarPlataforma('kick'); });
   $('menu-clipar-tiktok').addEventListener('click', function () { selecionarPlataforma('tiktok'); });
 
-  // A Kick é sempre a plataforma principal ao abrir a página (o navegador pode restaurar o valor antigo ao atualizar).
-  $('plataforma').value = 'kick';
+  // A Kick continua sendo o padrão. Ao voltar de outra seção, respeita
+  // somente o modo explicitamente solicitado pelo botão do menu.
+  const modoSolicitado = new URLSearchParams(window.location.search).get('plataforma');
+  const modoInicial = modoSolicitado === 'tiktok' ? 'tiktok' : 'kick';
+  $('plataforma').value = modoInicial;
   atualizarPlataformaUI();
   ajustarQualidade();
+  if (modoSolicitado) {
+    try { history.replaceState(null, '', window.location.pathname); } catch (_) {}
+  }
   window.addEventListener('pageshow', function (ev) {
-    if (ev.persisted && $('plataforma').value !== 'kick') { $('plataforma').value = 'kick'; atualizarPlataformaUI(); }
+    if (ev.persisted) {
+      const modoAtual = $('plataforma').value === 'tiktok' ? 'tiktok' : 'kick';
+      $('plataforma').value = modoAtual;
+      atualizarPlataformaUI();
+    }
   });
 
   $('menu-feedback').addEventListener('click', function () {
@@ -6700,7 +6559,7 @@ def _responder_pagina(modo="inicio"):
         bloco = '''
     <section class="biblioteca-pagina" aria-labelledby="biblioteca-titulo">
       <div class="biblioteca-topo">
-        <div><h1 id="biblioteca-titulo">Biblioteca</h1><p class="biblioteca-sub">Seus clipes guardados na sua própria nuvem.</p></div>
+        <div><h1 id="biblioteca-titulo">Minha Biblioteca</h1><p class="biblioteca-sub">Seus clipes guardados na sua própria nuvem.</p></div>
         <div class="biblioteca-status" id="drive-status"><i aria-hidden="true"></i> Verificando Google Drive...</div>
       </div>
       <div class="biblioteca-vazio">
@@ -6714,7 +6573,7 @@ def _responder_pagina(modo="inicio"):
 '''
         pagina = pagina.replace('    <section class="lives-sec kick-only"', bloco + '    <section class="lives-sec kick-only"', 1)
     # O menu é atualizado com o estado real da sessão do servidor. Assim, após
-    # login/confirmação, o usuário vê "Minha conta" em vez de "Minha conta".
+    # login/confirmação, o usuário vê "Minha conta" em vez de "Entrar / Criar conta".
     script_sessao = r'''<script nonce="__NONCE__">
 (async function(){
   const link = document.getElementById('menu-conta');
@@ -6729,7 +6588,7 @@ def _responder_pagina(modo="inicio"):
       link.title = 'Conectado como ' + (dados.email || 'usuário');
       link.setAttribute('aria-label', 'Minha conta');
     } else {
-      if (texto) texto.textContent = 'Minha conta';
+      if (texto) texto.textContent = 'Entrar / Criar conta';
       link.removeAttribute('title');
       link.setAttribute('aria-label', 'Entrar ou criar conta');
     }
