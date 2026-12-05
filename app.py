@@ -2055,6 +2055,58 @@ HTML = r"""
   .btn-drive { display: inline-block; padding: 13px 22px; border-radius: 13px; background: var(--grad); color: var(--acc-ink); font-family: var(--display); font-weight: 700; text-decoration: none; box-shadow: 0 10px 28px var(--acc-glow); }
   .btn-drive:hover { filter: brightness(1.07); }
   .aviso { padding-top: 22px; border-top: 1px solid var(--borda); }
+  /* ---------- redesign visual v2: painel profissional ---------- */
+  :root {
+    --bg: #090d13;
+    --surface: #111925;
+    --surface-2: #182333;
+    --input: #0c131d;
+    --borda: rgba(168, 190, 220, .14);
+    --borda-forte: rgba(168, 190, 220, .28);
+    --lateral: 270px;
+  }
+  body { background-image: radial-gradient(900px 520px at 82% -15%, rgba(86,242,111,.09), transparent 65%), linear-gradient(145deg,#090d13,#0d1420 58%,#090d13); }
+  .topbar { background: rgba(15,22,32,.96); backdrop-filter: blur(18px); }
+  .brand-logo { box-shadow: 0 0 0 1px var(--borda-forte), 0 8px 26px rgba(0,0,0,.3); }
+  .menu-site { width: min(50vw, 330px); background: #101824; border-right-color: var(--borda-forte); }
+  .menu-caption { text-transform: uppercase; letter-spacing: .11em; font-size: .66rem; }
+  .menu-link { min-height: 50px; border: 1px solid transparent; }
+  .menu-link[aria-current="page"] { border-color: var(--borda); }
+  .hero-card { position: relative; overflow: hidden; background: linear-gradient(145deg,rgba(25,39,55,.98),rgba(15,22,32,.98)); border-color: rgba(150,180,210,.2); border-radius: 24px; box-shadow: 0 24px 70px rgba(0,0,0,.32), inset 0 1px rgba(255,255,255,.045); }
+  .hero-card::after { content:""; position:absolute; width:260px; height:260px; right:-120px; top:-145px; border-radius:50%; background:var(--acc-glow); filter:blur(8px); pointer-events:none; }
+  .hero-titulo { max-width: 15ch; }
+  .caixa, .card-live, .live-card { border-color: var(--borda); box-shadow: 0 10px 30px rgba(0,0,0,.13); }
+  .caixa { border-radius: 18px; padding: 18px; }
+  input, select { border-radius: 13px; }
+  .btn-principal { border-radius: 14px; box-shadow: 0 10px 28px var(--acc-glow); }
+  .btn-mini { border-radius: 11px; }
+  .live-card { border-radius: 17px; }
+  .live-card.destaque { border-width: 1px; }
+  .biblioteca-pagina { max-width: 1180px; }
+  @media (max-width: 899px) {
+    .topbar { background: rgba(9,13,19,.94); backdrop-filter: blur(16px); }
+    .menu-site { width: min(50vw, 330px); min-width: 250px; top: calc(70px + env(safe-area-inset-top)); border-radius: 0 0 18px 0; }
+    .wrap { padding-top: 18px; }
+    .hero-card { padding: 23px 18px; }
+  }
+  @media (max-width: 520px) {
+    .menu-site { width: 50vw; min-width: 0; padding-left: 9px; padding-right: 9px; }
+    .menu-link { gap: 7px; padding: 0 7px; font-size: .78rem; }
+    .menu-caption { padding-left: 7px; font-size: .58rem; }
+    .menu-brand-logo, .menu-icon { width: 25px; height: 25px; flex-basis: 25px; }
+    .menu-help { padding: 10px; margin-left: 0; margin-right: 0; }
+    .menu-help strong { font-size: .74rem; }
+    .menu-help span { font-size: .68rem; }
+  }
+  @media (min-width: 900px) {
+    .topbar { background: linear-gradient(180deg,#121c29,#0e151f); box-shadow: 12px 0 38px rgba(0,0,0,.18); }
+    .topbar-inner { padding: 28px 17px 22px; }
+    .wrap { padding-top: 42px; }
+    .layout { gap: 28px; }
+    .col { gap: 18px; }
+    .hero-card { padding: 34px 30px; }
+  }
+  body.modo-tiktok { background-image: radial-gradient(850px 500px at 5% -10%,rgba(37,244,238,.1),transparent 62%),radial-gradient(850px 500px at 95% -10%,rgba(254,44,85,.1),transparent 62%),linear-gradient(145deg,#090d13,#0d1420 58%,#090d13); }
 </style>
 </head>
 <body class="modo-kick">
