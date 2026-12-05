@@ -2111,7 +2111,7 @@ HTML = r"""
 
           <div class="campo" hidden aria-hidden="true">
             <label for="plataforma">Plataforma</label>
-            <select id="plataforma">
+            <select id="plataforma" autocomplete="off">
               <option value="kick" selected>Kick</option>
               <option value="tiktok">TikTok LIVE</option>
             </select>
@@ -2163,6 +2163,15 @@ HTML = r"""
                 <option value="vertical_webcam">Vertical com webcam</option>
               </select>
             </div>
+          </div>
+          <div class="campo">
+            <label for="qualidade">Qualidade do vídeo</label>
+            <select id="qualidade" autocomplete="off">
+              <option value="normal" selected>Normal (mais rápido)</option>
+              <option value="alta">Alta (mais nítido)</option>
+              <option value="maxima">Máxima (melhor imagem, mais lento)</option>
+            </select>
+            <p class="dica" id="qualidade-dica">Normal é o ideal para postar rápido. Alta e Máxima deixam o vídeo mais nítido e o arquivo maior, mas demoram mais para ficar pronto.</p>
           </div>
           <div class="campo fmt-linha">
             <div class="fmt-cel" id="fmt-cel" data-fmt="original" aria-hidden="true"><div class="fmt-prev"><i></i></div></div>
@@ -2545,6 +2554,7 @@ function ajustarFormatosPlataforma(tiktok) {
     sel.value = formatoKickGuardado;
   }
   $('fmt-cel').dataset.fmt = sel.value;
+  if (typeof ajustarQualidade === 'function') ajustarQualidade();
 }
 function atualizarPlataformaUI() {
   const tiktok = $('plataforma').value === 'tiktok';
@@ -2681,7 +2691,7 @@ function atualizarCardsTikTok(lista) {
   if (bloco) bloco.classList.toggle('ativo', alguemOnline || !!tiktokHlsToken || tiktokPreviewIniciando || !!tiktokPerfilSelecionado);
   // Prévia automática: enquanto ninguém foi escolhido e nada está tocando, abre o perfil online com mais viewers.
   // Tenta de novo a cada atualização (se uma tentativa falhar, a próxima volta a tentar). Não briga com a escolha manual.
-  if (!tiktokPerfilSelecionado && !tiktokHlsToken && !tiktokPreviewIniciando && !document.hidden && Date.now() > tiktokAutoPausaAte) {
+  if (document.body.classList.contains('modo-tiktok') && !tiktokPerfilSelecionado && !tiktokHlsToken && !tiktokPreviewIniciando && !document.hidden && Date.now() > tiktokAutoPausaAte) {
     const online = lista.filter(function(i) { return i.status === 'online'; });
     online.sort(function(a, b) {
       const va = typeof a.viewers === 'number' ? a.viewers : -1;
@@ -3142,7 +3152,15 @@ function trocarModo() {
   $('btn-gravar').textContent = vod ? 'Achar melhores momentos' : (tiktok ? '✂ Clipar esta live' : 'Cortar meu vídeo');
 }
 $('modo').addEventListener('change', trocarModo);
-$('formato').addEventListener('change', function () { $('fmt-cel').dataset.fmt = this.value; });
+function ajustarQualidade() {
+  const q = $('qualidade'); if (!q) return;
+  const copia = $('formato').value === 'original';   // horizontal só copia o vídeo: não há o que melhorar
+  q.disabled = copia;
+  $('qualidade-dica').textContent = copia
+    ? 'No formato horizontal o vídeo é copiado sem recodificar, então ele já sai na qualidade original da live.'
+    : 'Normal é o ideal para postar rápido. Alta e Máxima deixam o vídeo mais nítido e o arquivo maior, mas demoram mais para ficar pronto.';
+}
+$('formato').addEventListener('change', function () { $('fmt-cel').dataset.fmt = this.value; ajustarQualidade(); });
 
 
 
@@ -3198,7 +3216,7 @@ async function iniciar() {
     iniciarPreviewTikTok();
   }
   const vod = plataformaSelecionada !== 'tiktok' && $('modo').value === 'vod';
-  const base = {url: url, plataforma: plataformaSelecionada, seg: $('seg').value, formato: plataformaSelecionada === 'tiktok' ? 'vertical' : $('formato').value};
+  const base = {url: url, plataforma: plataformaSelecionada, seg: $('seg').value, formato: plataformaSelecionada === 'tiktok' ? 'vertical' : $('formato').value, qualidade: $('qualidade').value};
   const corpo = vod ? Object.assign(base, {qtd: $('qtd').value}) : Object.assign(base, {min: lerMinutos()});
   const res = await postar(vod ? '/iniciar_vod' : '/iniciar', corpo);
   if (!res.ok || !res.data.id) {
@@ -3448,8 +3466,13 @@ $('btn-mais').addEventListener('click', maisClipes);
   $('menu-clipar-kick').addEventListener('click', function () { selecionarPlataforma('kick'); });
   $('menu-clipar-tiktok').addEventListener('click', function () { selecionarPlataforma('tiktok'); });
 
-  // Mantém a aparência inicial sincronizada com a plataforma selecionada.
+  // A Kick é sempre a plataforma principal ao abrir a página (o navegador pode restaurar o valor antigo ao atualizar).
+  $('plataforma').value = 'kick';
   atualizarPlataformaUI();
+  ajustarQualidade();
+  window.addEventListener('pageshow', function (ev) {
+    if (ev.persisted && $('plataforma').value !== 'kick') { $('plataforma').value = 'kick'; atualizarPlataformaUI(); }
+  });
 
   $('menu-feedback').addEventListener('click', function () {
     fecharMenu();
@@ -3637,6 +3660,30 @@ def ler_numero(valor, padrao, tipo=int):
 def ler_seg(dados):
     seg = ler_numero(dados.get("seg", SEG), SEG)
     return seg if seg == 60 else SEG
+
+
+QUALIDADES = ("normal", "alta", "maxima")
+
+
+def ler_qualidade(dados):
+    q = str(dados.get("qualidade", "normal"))
+    return q if q in QUALIDADES else "normal"
+
+
+# qualidade do job atual (cada job roda na própria thread): define nitidez (CRF), preset e tamanho do vertical
+_QUALIDADE_THREAD = threading.local()
+
+
+def _perfil_qualidade(leve):
+    """(crf, preset, largura, altura, audio_kbps) conforme a qualidade escolhida. 'leve' (plano B por falta de memória) ignora a escolha."""
+    q = getattr(_QUALIDADE_THREAD, "q", "normal")
+    if leve:
+        return 25, "ultrafast", 540, 960, 128
+    if q == "maxima":
+        return 18, "medium", 1080, 1920, 192
+    if q == "alta":
+        return 20, "faster", 1080, 1920, 160
+    return 23, "veryfast", VERT_W, VERT_H, 128
 
 
 def ler_formato(dados):
@@ -4101,7 +4148,7 @@ def criar_job(tipo, cota, **extra):
             job = {
                 "estado": "iniciando", "msg": "Iniciando...", "clipes": 0, "diag": "", "pasta": "",
                 "info": [], "picos": [], "usados": 0, "stream": "", "headers": {},
-                "tamanho_clipe": SEG, "formato": "original",
+                "tamanho_clipe": SEG, "formato": "original", "qualidade": "normal",
                 "ip": ip, "atualizado": time.time(),
                 "cota": cota, "clipes_antes": 0,
                 "user_id": extra.get("user_id"), "drive_uploads": 0, "drive_errors": [],
@@ -4137,6 +4184,8 @@ def rodar_job(job_id, alvo, *args):
         vaga = VAGAS_CAPTURA
     else:
         vaga = VAGAS
+    with JOBS_LOCK:
+        _QUALIDADE_THREAD.q = (JOBS.get(job_id) or {}).get("qualidade", "normal")
     try:
         with vaga:
             alvo(job_id, *args)
@@ -4964,11 +5013,12 @@ def args_formato(formato, leve=False, canal=None, idx=0, frase=None):
     """Argumentos de saída. Os formatos verticais geram MP4 H.264/AAC em 9:16."""
     formato = formato_efetivo(formato, canal)
     if formato == "vertical_webcam" and not leve:
+        crf_w, preset_w, _w, _h, kbps_w = _perfil_qualidade(False)
         return ["-filter_complex", _grafo_webcam(canal, idx, frase),
                 "-map", "[outv]", "-map", "0:a:0?",
-                "-c:v", "libx264", "-preset", "veryfast", "-crf", "23",
+                "-c:v", "libx264", "-preset", preset_w, "-crf", str(crf_w),
                 "-pix_fmt", "yuv420p", "-r", "30", "-vsync", "cfr",
-                "-c:a", "aac", "-b:a", "128k", "-ar", "48000",
+                "-c:a", "aac", "-b:a", "%dk" % kbps_w, "-ar", "48000",
                 "-max_muxing_queue_size", "1024", "-movflags", "+faststart",
                 "-threads", str(THREADS_FFMPEG), "-filter_threads", "1",
                 "-filter_complex_threads", "1", "-f", "mp4"]
@@ -4976,21 +5026,21 @@ def args_formato(formato, leve=False, canal=None, idx=0, frase=None):
         # Plano B quando a composição com webcam não cabe na memória.
         formato = "vertical_blur"
     if formato == "vertical":
-        w, h = (540, 960) if leve else (VERT_W, VERT_H)
+        crf, preset, w, h, kbps = _perfil_qualidade(leve)
         threads = 1 if leve else THREADS_FFMPEG
-        filtro = ("fps=30,scale=%d:%d:force_original_aspect_ratio=increase,crop=%d:%d,"
+        filtro = ("fps=30,scale=%d:%d:force_original_aspect_ratio=increase:flags=lanczos,crop=%d:%d,"
                   "setsar=1,format=yuv420p[outv]") % (w, h, w, h)
         return ["-filter_complex", filtro, "-map", "[outv]", "-map", "0:a:0?",
-                "-c:v", "libx264", "-preset", "ultrafast" if leve else "veryfast",
-                "-crf", "25" if leve else "23", "-pix_fmt", "yuv420p",
-                "-r", "30", "-vsync", "cfr", "-c:a", "aac", "-b:a", "128k",
+                "-c:v", "libx264", "-preset", preset,
+                "-crf", str(crf), "-pix_fmt", "yuv420p",
+                "-r", "30", "-vsync", "cfr", "-c:a", "aac", "-b:a", "%dk" % kbps,
                 "-ar", "48000", "-max_muxing_queue_size", "1024",
                 "-movflags", "+faststart", "-threads", str(threads),
                 "-filter_threads", "1", "-filter_complex_threads", "1", "-f", "mp4"]
     if formato != "vertical_blur":
         return ["-c", "copy"]
 
-    w, h = (540, 960) if leve else (VERT_W, VERT_H)
+    crf, preset, w, h, kbps = _perfil_qualidade(leve)
     threads = 1 if leve else THREADS_FFMPEG
     pw, ph = w // 5, h // 5
     # A faixa verde com a frase só entra se este ffmpeg tiver o filtro drawtext; sem ele o vertical sai sem texto
@@ -5006,9 +5056,9 @@ def args_formato(formato, leve=False, canal=None, idx=0, frase=None):
         ",setsar=1,format=yuv420p[outv]"
     ) % (pw, ph, pw, ph, w, h, w, faixa)
     return ["-filter_complex", filtro, "-map", "[outv]", "-map", "0:a:0?",
-            "-c:v", "libx264", "-preset", "ultrafast" if leve else "veryfast",
-            "-crf", "25" if leve else "23", "-pix_fmt", "yuv420p",
-            "-r", "30", "-vsync", "cfr", "-c:a", "aac", "-b:a", "128k",
+            "-c:v", "libx264", "-preset", preset,
+            "-crf", str(crf), "-pix_fmt", "yuv420p",
+            "-r", "30", "-vsync", "cfr", "-c:a", "aac", "-b:a", "%dk" % kbps,
             "-ar", "48000", "-max_muxing_queue_size", "1024",
             "-movflags", "+faststart", "-threads", str(threads),
             "-filter_threads", "1", "-filter_complex_threads", "1", "-f", "mp4"]
@@ -7439,7 +7489,7 @@ def iniciar():
 
     cota = int(math.ceil(minutos * 60 / seg))   # 1 clipe por trecho de `seg` segundos
     usuario = _auth_usuario_atual()
-    job_id, erro = criar_job("live", cota, tamanho_clipe=seg, formato=formato,
+    job_id, erro = criar_job("live", cota, tamanho_clipe=seg, formato=formato, qualidade=ler_qualidade(dados),
                              user_id=usuario.get("id") if usuario else None)
     if erro:
         return jsonify({"id": "", "erro": erro}), 429
@@ -7461,7 +7511,7 @@ def iniciar_vod():
     formato = ler_formato(dados)
 
     usuario = _auth_usuario_atual()
-    job_id, erro = criar_job("vod", qtd, tamanho_clipe=seg, formato=formato,
+    job_id, erro = criar_job("vod", qtd, tamanho_clipe=seg, formato=formato, qualidade=ler_qualidade(dados),
                              user_id=usuario.get("id") if usuario else None)
     if erro:
         return jsonify({"id": "", "erro": erro}), 429
