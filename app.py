@@ -1634,6 +1634,17 @@ HTML = r"""
   }
   .dica { margin: 8px 0 0; font-size: .8rem; color: var(--mutado); line-height: 1.55; }
 
+  .clipador-dicas { display:flex; flex-wrap:wrap; gap:7px; margin:10px 0 2px; }
+  .clipador-dicas span { padding:6px 9px; border:1px solid var(--borda); border-radius:99px; color:var(--mutado); font-size:.72rem; }
+  .progresso-meta { display:flex; justify-content:space-between; gap:12px; margin-top:7px; color:var(--mutado); font-size:.75rem; }
+  .progresso-meta strong { color:var(--verde-2); font-variant-numeric:tabular-nums; }
+  .drive-progresso { margin-top:9px; color:var(--mutado); font-size:.78rem; line-height:1.45; }
+  .lives-cabecalho { display:flex; align-items:flex-end; justify-content:space-between; gap:12px; margin-bottom:14px; }
+  .lives-cabecalho .lives-titulo { margin:0; }
+  .lives-legenda { margin:5px 0 0; color:var(--mutado); font-size:.8rem; }
+  .lives-contador { flex:none; color:var(--verde-2); border:1px solid var(--borda); border-radius:99px; padding:6px 10px; font-size:.73rem; }
+  @media(max-width:520px) { .lives-cabecalho { align-items:flex-start; flex-direction:column; } }
+
   .fmt-linha { display: flex; gap: 12px; align-items: center; }
   .fmt-linha .dica { margin: 0; }
   .linha-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
@@ -1679,7 +1690,7 @@ HTML = r"""
   .rotulo[data-estado="erro"]::before { background: var(--erro); }
   .progresso { height: 6px; border-radius: 99px; background: rgba(160, 182, 214, .14); overflow: hidden; }
   .progresso span { display: block; height: 100%; width: 0; border-radius: 99px; background: var(--verde); transition: width .3s ease; }
-  .progresso[data-estado="trabalhando"] span { width: 38%; animation: corre 1.4s ease-in-out infinite; }
+  .progresso[data-estado="trabalhando"] span { width: var(--progresso-real, 8%); animation:none; }
   .progresso[data-estado="fim"] span { width: 100%; }
   .progresso[data-estado="erro"] span { width: 100%; background: var(--erro); }
   @keyframes corre { 0% { transform: translateX(-110%); } 100% { transform: translateX(290%); } }
@@ -2099,6 +2110,7 @@ HTML = r"""
         <button type="button" class="menu-link" id="menu-clipar-tiktok"><span class="menu-brand-logo tiktok" aria-hidden="true">♪</span><span>Clipar TikTok</span></button>
         <a href="/lives" class="menu-link kick-only" id="menu-lives-kick"><span class="menu-icon" aria-hidden="true">◉</span><span>Lives ao vivo na Kick</span></a>
         <a href="/biblioteca" class="menu-link"><span class="menu-icon" aria-hidden="true">▣</span><span>Minha Biblioteca</span></a>
+        <a href="/painel" class="menu-link"><span class="menu-icon" aria-hidden="true">▤</span><span>Painel</span></a>
         <a href="/conta" class="menu-link" id="menu-conta"><span class="menu-icon" aria-hidden="true">♙</span><span>Entrar / Criar conta</span></a>
         <button type="button" class="menu-link menu-feedback" id="menu-feedback"><span class="menu-icon" aria-hidden="true">✉</span><span>Enviar feedback</span></button>
 </nav>
@@ -2179,6 +2191,9 @@ HTML = r"""
             <p class="dica"></p>
           </div>
 
+          <div class="clipador-dicas" aria-label="Resumo do processo">
+            <span>1. Escolha a live</span><span>2. Configure o formato</span><span>3. Gere e acompanhe</span>
+          </div>
           <button id="btn-gravar" type="button" class="btn-principal">Cortar meu vídeo</button>
         </section>
 
@@ -2195,8 +2210,10 @@ HTML = r"""
       <div class="col col-res">
         <div class="caixa oculto" id="status-box">
           <div class="status-topo"><span class="rotulo" id="status-rotulo" data-estado="ocioso">Aguardando</span></div>
-          <div class="progresso" id="progresso" data-estado="ocioso" role="progressbar" aria-label="Andamento"><span></span></div>
+          <div class="progresso" id="progresso" data-estado="ocioso" role="progressbar" aria-label="Andamento" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0"><span></span></div>
+          <div class="progresso-meta"><span id="progresso-etapa">Aguardando início</span><strong id="progresso-percentual">0%</strong></div>
           <div id="status" role="status" aria-live="polite" data-estado="ocioso">Escolha a plataforma e informe o canal para começar.</div>
+          <div class="drive-progresso" id="drive-progresso" hidden></div>
         </div>
 
         <div class="caixa vazio oculto" id="vazio">
@@ -2229,7 +2246,7 @@ HTML = r"""
     </div>
 
     <section class="lives-sec kick-only" aria-labelledby="lives-titulo">
-      <h2 class="lives-titulo" id="lives-titulo">Lives agora na Kick</h2>
+      <div class="lives-cabecalho"><div><h2 class="lives-titulo" id="lives-titulo">Lives agora na Kick</h2><p class="lives-legenda" id="lives-legenda">As transmissões com mais espectadores aparecem primeiro.</p></div><span class="lives-contador" id="lives-contador">Atualizando...</span></div>
       <div class="lives-layout" id="lives-layout">
         <div id="lives-destaque"></div>
         <div id="lives-outras"></div>
@@ -2360,12 +2377,21 @@ $('min').addEventListener('input', atualizarDicaMin);
 $('min').addEventListener('change', function () { $('min').value = lerMinutos(); atualizarDicaMin(); });
 atualizarDicaMin();
 const ROTULOS = {ocioso: 'Aguardando', trabalhando: 'Em andamento', fim: 'Concluído', erro: 'Erro'};
-function definirStatus(msg, estado) {
+function definirStatus(msg, estado, percentual, etapa, driveTexto) {
   estado = ROTULOS[estado] ? estado : 'ocioso';
   const s = $('status');
   s.textContent = msg || '';
   s.dataset.estado = estado;
-  $('progresso').dataset.estado = estado;
+  const barra = $('progresso');
+  barra.dataset.estado = estado;
+  const pct = Math.max(0, Math.min(100, Number(percentual) || 0));
+  barra.style.setProperty('--progresso-real', pct + '%');
+  barra.setAttribute('aria-valuenow', String(Math.round(pct)));
+  $('progresso-percentual').textContent = Math.round(pct) + '%';
+  $('progresso-etapa').textContent = etapa || (estado === 'fim' ? 'Concluído' : estado === 'erro' ? 'Verifique a mensagem' : 'Aguardando início');
+  const drive = $('drive-progresso');
+  drive.hidden = !driveTexto;
+  drive.textContent = driveTexto || '';
   const r = $('status-rotulo');
   r.dataset.estado = estado;
   r.textContent = ROTULOS[estado];
@@ -3097,6 +3123,8 @@ async function filtrarOnline() {
 
   const online = resultados.filter(function (x) { return x.status === 'online'; });
   const offline = resultados.filter(function (x) { return x.status === 'offline'; });
+  const contador = $('lives-contador');
+  if (contador) contador.textContent = online.length + ' ao vivo · ' + offline.length + ' offline';
   if (online.length > 0 || offline.length > 0) {
     online.sort(function (a, b) { return (b.viewers || 0) - (a.viewers || 0); });
     montarLives(online.concat(offline).map(function (x) {
@@ -3331,7 +3359,11 @@ async function checar() {
   }
   const d = res.data;
   const terminou = d.estado === 'fim' || d.estado === 'erro';
-  definirStatus(d.msg || '', terminou ? d.estado : 'trabalhando');
+  const fase = d.estado || 'iniciando';
+  const progresso = Number.isFinite(Number(d.progresso)) ? Number(d.progresso) : (terminou ? (d.estado === 'fim' ? 100 : 0) : 8);
+  const driveTexto = d.drive_ativo ? ('Google Drive: ' + Number(d.drive_enviados || 0) + ' enviado(s)' + (d.drive_pendentes ? ' · ' + d.drive_pendentes + ' aguardando' : '') + (Array.isArray(d.drive_erros) && d.drive_erros.length ? ' · houve falha em algum envio' : '')) : '';
+  const etapas = {fila:'Na fila', iniciando:'Preparando', abrindo:'Abrindo transmissão', gravando:'Capturando a live', convertendo:'Convertendo os vídeos', analisando:'Analisando melhores momentos', fim:'Concluído', erro:'Falha'};
+  definirStatus(d.msg || '', terminou ? d.estado : 'trabalhando', progresso, etapas[fase] || 'Processando', driveTexto);
   $('diag').textContent = d.diag || '-';
   atualizarListaClipes(Number(d.clipes || 0), meuJob, d.info || []);
 
@@ -4135,7 +4167,7 @@ def criar_job(tipo, cota, **extra):
                 "estado": "iniciando", "msg": "Iniciando...", "clipes": 0, "diag": "", "pasta": "",
                 "info": [], "picos": [], "usados": 0, "stream": "", "headers": {},
                 "tamanho_clipe": SEG, "formato": "original", "qualidade": "normal",
-                "ip": ip, "atualizado": time.time(),
+                "ip": ip, "atualizado": time.time(), "inicio_ts": time.time(),
                 "cota": cota, "clipes_antes": 0,
                 "user_id": extra.get("user_id"), "drive_uploads": 0, "drive_errors": [],
             }
@@ -4157,9 +4189,17 @@ def _fechar_cota(job_id):
         cota = int(j.pop("cota", 0) or 0)
         ip = j.get("ip")
         novos = max(0, int(j.get("clipes") or 0) - int(j.get("clipes_antes") or 0))
+        ini = float(j.get("inicio_ts") or time.time())
+        reg = {"user_id": j.get("user_id"), "job": job_id[:8], "plataforma": j.get("plataforma") or "",
+               "canal": j.get("canal") or "", "modo": j.get("modo_exec") or j.get("modo") or "",
+               "inicio": int(ini), "duracao_s": int(max(0, time.time() - ini)), "clipes": novos,
+               "drive": max(0, int(j.get("drive_uploads") or 0) - int(j.get("drive_antes") or 0)),
+               "resultado": "ok" if j.get("estado") == "fim" else "erro"}
     if cota:
         cota_devolver(ip, max(0, cota - novos))
     stat_inc("clipes", novos)
+    if reg["user_id"]:
+        _historico_registrar(reg)
 
 
 def rodar_job(job_id, alvo, *args):
@@ -6343,12 +6383,17 @@ def _enviar_clipe_drive(job_id, caminho, numero):
     with JOBS_LOCK:
         job = JOBS.get(job_id)
         user_id = job.get("user_id") if job else None
+        plat = (job.get("plataforma") or "") if job else ""
+        canal = re.sub(r"[^A-Za-z0-9._-]", "", (job.get("canal") or ""))[:40] if job else ""
     if not user_id or not os.path.isfile(caminho):
         return False
     try:
         access = _google_drive_token_usuario(user_id)
         pasta_id = _google_drive_pasta(access)
-        nome = "clipe_%02d_%s.mp4" % (int(numero), job_id[:6])
+        if plat in ("kick", "tiktok") and canal:
+            nome = "%s__%s__clipe_%02d_%s.mp4" % (plat, canal, int(numero), job_id[:6])
+        else:
+            nome = "clipe_%02d_%s.mp4" % (int(numero), job_id[:6])
         enviado = _google_drive_upload_resumable(access, caminho, nome, pasta_id)
         with JOBS_LOCK:
             job = JOBS.get(job_id)
@@ -6504,6 +6549,7 @@ def api_google_drive_files():
             arquivos.append({
                 "id": item.get("id"),
                 "nome": item.get("name") or "Clipe.mp4",
+                **_classificar_clipe(item.get("name") or ""),
                 "tamanho": item.get("size") or "0",
                 "criado": item.get("createdTime"),
                 "link": item.get("webViewLink") or ("https://drive.google.com/file/d/%s/view" % item.get("id")),
@@ -6543,6 +6589,11 @@ def _responder_pagina(modo="inicio"):
   .biblioteca-passo { max-width:650px; margin:22px auto 0; display:grid; grid-template-columns:repeat(auto-fit,minmax(170px,1fr)); gap:10px; text-align:left; }
   .biblioteca-passo div { border:1px solid var(--borda); border-radius:12px; padding:13px; color:var(--mutado); font-size:.8rem; line-height:1.5; }
   .biblioteca-passo strong { display:block; color:var(--texto); margin-bottom:4px; }
+  .biblioteca-ferramentas { max-width:900px; margin:18px auto 0; display:grid; grid-template-columns:repeat(auto-fit,minmax(150px,1fr)); gap:9px; align-items:center; text-align:left; }
+  .biblioteca-ferramentas input,.biblioteca-ferramentas select { min-height:43px; font-size:.86rem; }
+  .biblioteca-ferramentas input { grid-column:1/-1; }
+  #drive-total { grid-column:1/-1; color:var(--mutado); font-size:.78rem; }
+  @media(max-width:620px) { .biblioteca-ferramentas { grid-template-columns:1fr 1fr; } .biblioteca-ferramentas input { grid-column:1/-1; } .biblioteca-ferramentas button { grid-column:1/-1; } }
   .drive-arquivos { max-width:900px; margin:22px auto 0; text-align:left; display:grid; grid-template-columns:repeat(auto-fit,minmax(min(100%,320px),1fr)); gap:16px; }
   .drive-arquivo { display:flex; flex-direction:column; align-items:stretch; gap:10px; padding:13px; margin:0; min-width:0; border:1px solid var(--borda); border-radius:14px; background:var(--surface); }
   .drive-arquivo strong { display:block; color:var(--texto); overflow-wrap:anywhere; font-size:.9rem; }
@@ -6562,6 +6613,14 @@ def _responder_pagina(modo="inicio"):
         <div><h1 id="biblioteca-titulo">Minha Biblioteca</h1><p class="biblioteca-sub">Seus clipes guardados na sua própria nuvem.</p></div>
         <div class="biblioteca-status" id="drive-status"><i aria-hidden="true"></i> Verificando Google Drive...</div>
       </div>
+      <div class="biblioteca-ferramentas" id="biblioteca-ferramentas" hidden>
+        <input id="drive-busca" type="search" placeholder="Buscar clipe pelo nome..." aria-label="Buscar clipe pelo nome">
+        <select id="drive-plataforma" aria-label="Filtrar por plataforma"><option value="">Kick e TikTok</option><option value="kick">Kick</option><option value="tiktok">TikTok</option><option value="outros">Sem classificação</option></select>
+        <select id="drive-canal" aria-label="Filtrar por canal"><option value="">Todos os canais</option></select>
+        <select id="drive-ordem" aria-label="Ordenar clipes"><option value="recentes">Mais recentes</option><option value="antigos">Mais antigos</option><option value="nome">Nome (A–Z)</option><option value="tamanho">Maior tamanho</option></select>
+        <button type="button" class="btn-mini sec" id="drive-atualizar">Atualizar biblioteca</button>
+        <span id="drive-total" aria-live="polite"></span>
+      </div>
       <div class="biblioteca-vazio">
         <div class="biblioteca-icone" aria-hidden="true">▣</div>
         <h2>Seus clipes</h2>
@@ -6572,95 +6631,118 @@ def _responder_pagina(modo="inicio"):
     </section>
 '''
         pagina = pagina.replace('    <section class="lives-sec kick-only"', bloco + '    <section class="lives-sec kick-only"', 1)
+    elif modo == "painel":
+        pagina = pagina.replace('<body class="modo-kick">', '<body class="modo-kick pagina-painel">', 1)
+        pagina = pagina.replace('<a href="/" class="menu-link" aria-current="page">', '<a href="/" class="menu-link">', 1)
+        pagina = pagina.replace('<button type="button" class="menu-link" id="menu-clipar-kick" aria-current="page">', '<button type="button" class="menu-link" id="menu-clipar-kick">', 1)
+        pagina = pagina.replace('<a href="/painel" class="menu-link">', '<a href="/painel" class="menu-link" aria-current="page">', 1)
+        css = r'''
+  body.pagina-painel .layout, body.pagina-painel .lives-sec { display:none !important; }
+  .painel-pagina { max-width:1120px; margin:22px auto; }
+  .painel-topo { display:flex; justify-content:space-between; align-items:center; gap:16px; flex-wrap:wrap; margin-bottom:20px; }
+  .painel-topo h1 { margin:0; color:var(--texto); font-size:clamp(1.45rem,3vw,2rem); }
+  .painel-sub { color:var(--mutado); margin:7px 0 0; line-height:1.5; }
+  .painel-status { display:flex; align-items:center; gap:8px; padding:9px 12px; border:1px solid var(--borda); border-radius:99px; color:var(--mutado); font-size:.8rem; }
+  .painel-status i { width:8px; height:8px; border-radius:50%; background:#777; display:inline-block; }
+  .painel-status.ativo i { background:#58e879; }
+  .painel-cards { display:grid; grid-template-columns:repeat(auto-fit,minmax(min(100%,220px),1fr)); gap:14px; margin-bottom:26px; }
+  .painel-card { border:1px solid var(--borda); border-radius:18px; background:var(--surface); padding:18px; }
+  .painel-card span { display:block; color:var(--mutado); font-size:.74rem; letter-spacing:.06em; font-weight:700; }
+  .painel-card strong { display:block; margin-top:10px; color:var(--texto); font-size:2rem; line-height:1; }
+  .painel-card.destaque { border-bottom:3px solid var(--verde); }
+  .painel-titulo-tab { display:flex; justify-content:space-between; align-items:center; gap:12px; flex-wrap:wrap; margin-bottom:12px; }
+  .painel-titulo-tab h2 { margin:0; color:var(--texto); font-size:1.2rem; }
+  .painel-filtros { display:flex; gap:8px; }
+  .painel-filtros select { min-height:40px; font-size:.84rem; }
+  .painel-tabela-wrap { overflow-x:auto; border:1px solid var(--borda); border-radius:16px; background:var(--surface); }
+  .painel-tabela { width:100%; border-collapse:collapse; font-size:.84rem; min-width:640px; }
+  .painel-tabela th, .painel-tabela td { padding:12px 14px; text-align:left; white-space:nowrap; }
+  .painel-tabela th { color:var(--mutado); font-weight:600; font-size:.74rem; border-bottom:1px solid var(--borda); }
+  .painel-tabela td { color:var(--texto); border-bottom:1px solid var(--borda); }
+  .painel-tabela tr:last-child td { border-bottom:0; }
+  .painel-tabela .res-ok { color:#58e879; } .painel-tabela .res-erro { color:#f0b4a8; } .painel-tabela .res-andamento { color:#e5ad4d; }
+  #p-vazio { color:var(--mutado); text-align:center; padding:22px; margin:0; }
+'''
+        bloco = '''
+    <section class="painel-pagina" aria-labelledby="painel-titulo">
+      <div class="painel-topo">
+        <div><h1 id="painel-titulo">Painel de controle</h1><p class="painel-sub">Seus números e o histórico das suas clipagens.</p></div>
+        <div class="painel-status" id="painel-status"><i aria-hidden="true"></i><span>Carregando...</span></div>
+      </div>
+      <div class="painel-cards">
+        <div class="painel-card destaque"><span>CLIPES GERADOS</span><strong id="p-clipes">—</strong></div>
+        <div class="painel-card"><span>NO GOOGLE DRIVE</span><strong id="p-drive">—</strong></div>
+        <div class="painel-card"><span>CAPTURAS EM ANDAMENTO</span><strong id="p-capturas">—</strong></div>
+      </div>
+      <div class="painel-titulo-tab">
+        <h2>Histórico de clipagens</h2>
+        <div class="painel-filtros">
+          <select id="p-filtro-plat" aria-label="Filtrar por plataforma"><option value="">Todas as plataformas</option><option value="kick">Kick</option><option value="tiktok">TikTok</option></select>
+          <select id="p-filtro-res" aria-label="Filtrar por resultado"><option value="">Todos os resultados</option><option value="ok">Concluídos</option><option value="erro">Com falha</option><option value="andamento">Em andamento</option></select>
+        </div>
+      </div>
+      <div class="painel-tabela-wrap">
+        <table class="painel-tabela"><thead><tr><th>Data</th><th>Plataforma</th><th>Canal</th><th>Tipo</th><th>Duração</th><th>Clipes</th><th>Resultado</th></tr></thead><tbody id="p-linhas"></tbody></table>
+        <p id="p-vazio" hidden>Nenhuma clipagem no histórico ainda.</p>
+      </div>
+    </section>
+'''
+        script = r'''<script nonce="__NONCE__">
+(function(){
+  const $=id=>document.getElementById(id);let hist=[];
+  if(!$('p-linhas'))return;
+  const dur=s=>{s=Math.round(s||0);const m=Math.floor(s/60);return m?m+'min '+String(s%60).padStart(2,'0')+'s':s+'s';};
+  const TIPOS={live:'Captura ao vivo',vod:'Melhores momentos',mais:'Mais clipes'};
+  const RES={ok:'Concluído',erro:'Falhou',andamento:'Em andamento'};
+  function desenhar(){
+    const pf=$('p-filtro-plat').value,rf=$('p-filtro-res').value,tb=$('p-linhas');tb.replaceChildren();
+    const lista=hist.filter(h=>(!pf||h.plataforma===pf)&&(!rf||h.resultado===rf));
+    $('p-vazio').hidden=lista.length>0;
+    lista.forEach(h=>{const tr=document.createElement('tr');
+      const cel=(t,c)=>{const td=document.createElement('td');td.textContent=t;if(c)td.className=c;tr.appendChild(td);};
+      cel(new Date((h.inicio||0)*1000).toLocaleString('pt-BR',{day:'2-digit',month:'2-digit',hour:'2-digit',minute:'2-digit'}));
+      cel(h.plataforma==='tiktok'?'TikTok':h.plataforma==='kick'?'Kick':'—');
+      cel(h.canal?'@'+h.canal:'—');cel(TIPOS[h.modo]||'—');cel(dur(h.duracao_s));cel(String(h.clipes||0));
+      cel(h.resultado==='ok'&&!h.clipes?'Sem clipes':(RES[h.resultado]||'—'),'res-'+h.resultado);
+      tb.appendChild(tr);});
+  }
+  async function carregar(){
+    try{
+      const r=await fetch('/api/painel',{credentials:'same-origin',cache:'no-store'});
+      const st=$('painel-status'),txt=st.querySelector('span');
+      if(r.status===401){txt.textContent='Entre na conta para ver o painel';const v=$('p-vazio');v.hidden=false;v.textContent='';const a=document.createElement('a');a.href='/conta?proxima=/painel';a.className='btn-drive';a.textContent='Entrar na conta';v.appendChild(a);return;}
+      const d=await r.json();
+      $('p-clipes').textContent=d.clipes_gerados;
+      $('p-drive').textContent=d.no_drive===null?'—':d.no_drive;
+      $('p-capturas').textContent=d.capturas;
+      st.classList.toggle('ativo',d.capturas>0);
+      txt.textContent=d.capturas>0?'Capturando agora':'Nenhuma captura ativa';
+      hist=d.historico||[];desenhar();
+    }catch(_){}
+  }
+  $('p-filtro-plat').addEventListener('change',desenhar);$('p-filtro-res').addEventListener('change',desenhar);
+  carregar();setInterval(function(){if(!document.hidden)carregar();},6000);
+})();
+</script>'''
+        pagina = pagina.replace("</style>", css + "</style>", 1)
+        pagina = pagina.replace('    <section class="lives-sec kick-only"', bloco + '    <section class="lives-sec kick-only"', 1)
+        pagina = pagina.replace("</body>", script.replace("__NONCE__", g.nonce) + "\n</body>", 1)
     # O menu é atualizado com o estado real da sessão do servidor. Assim, após
     # login/confirmação, o usuário vê "Minha conta" em vez de "Entrar / Criar conta".
     script_sessao = r'''<script nonce="__NONCE__">
 (async function(){
-  const link = document.getElementById('menu-conta');
-  if (!link) return;
-  try {
-    const resposta = await fetch('/api/auth/me', {credentials:'same-origin', cache:'no-store'});
-    if (!resposta.ok) return;
-    const dados = await resposta.json();
-    const texto = link.querySelector('span:last-child');
-    if (dados.autenticado) {
-      if (texto) texto.textContent = 'Minha conta';
-      link.title = 'Conectado como ' + (dados.email || 'usuário');
-      link.setAttribute('aria-label', 'Minha conta');
-    } else {
-      if (texto) texto.textContent = 'Entrar / Criar conta';
-      link.removeAttribute('title');
-      link.setAttribute('aria-label', 'Entrar ou criar conta');
-    }
-  } catch (_) { /* Se a API estiver indisponível, mantém o link padrão. */ }
-  const ds = document.getElementById('drive-status');
-  if (ds) {
-    try {
-      const dr = await fetch('/api/google/drive/status', {credentials:'same-origin', cache:'no-store'});
-      const dd = await dr.json();
-      if (!dd.autenticado) {
-        ds.innerHTML = '<i aria-hidden="true"></i> Entre na sua conta para conectar';
-        const b = document.getElementById('drive-conectar'); if (b) b.href='/conta?proxima=/biblioteca';
-      } else if (dd.conectado) {
-        ds.innerHTML = '<i aria-hidden="true" style="background:#58e879"></i> Google Drive conectado';
-        const m = document.getElementById('drive-mensagem'); if (m) m.textContent='Drive conectado: ' + (dd.email || 'sua conta Google') + '. Os próximos clipes gerados serão enviados para sua pasta Clipador Kick.';
-        const b = document.getElementById('drive-conectar'); if (b) { b.textContent='Reconectar Google Drive'; }
-        const lista = document.getElementById('drive-arquivos');
-        if (lista) {
-          try {
-            const fr = await fetch('/api/google/drive/files', {credentials:'same-origin', cache:'no-store'});
-            const fd = await fr.json();
-            lista.replaceChildren();
-            if (!fr.ok) throw new Error(fd.erro || 'Falha ao carregar');
-            if (!fd.arquivos || !fd.arquivos.length) {
-              const vazio = document.createElement('p'); vazio.textContent='Ainda não há clipes enviados. Os próximos clipes gerados aparecerão aqui.'; lista.appendChild(vazio);
-            } else {
-              fd.arquivos.forEach(function(arq) {
-                const item = document.createElement('div'); item.className='drive-arquivo';
-                const info = document.createElement('div');
-                const nome = document.createElement('strong'); nome.textContent=arq.nome; info.appendChild(nome);
-                const tam = document.createElement('small'); const bytes=Number(arq.tamanho||0); tam.textContent=bytes ? (bytes/1048576).toFixed(1)+' MB' : 'Vídeo MP4'; info.appendChild(tam);
-                const preview = document.createElement('div'); preview.className='drive-preview';
-                const player = document.createElement('video');
-                player.controls=true;
-                player.playsInline=true;
-                player.preload='none';
-                player.setAttribute('aria-label', 'Reprodutor do clipe ' + arq.nome);
-                player.dataset.playerFor=arq.id;
-                if (arq.miniatura) player.poster=arq.miniatura;
-                player.src='/api/google/drive/video/'+encodeURIComponent(arq.id);
-                preview.appendChild(player);
-                const acoes = document.createElement('div'); acoes.className='drive-acoes';
-                const excluir = document.createElement('button'); excluir.type='button'; excluir.className='drive-excluir'; excluir.textContent='Excluir';
-                excluir.addEventListener('click', async function(){
-                  if (!confirm('Excluir "' + arq.nome + '" do Google Drive? Essa ação não pode ser desfeita.')) return;
-                  excluir.disabled=true; excluir.textContent='Excluindo...';
-                  try {
-                    const resp=await fetch('/api/google/drive/files/'+encodeURIComponent(arq.id), {method:'DELETE', credentials:'same-origin', headers:{'Accept':'application/json'}});
-                    const resultado=await resp.json();
-                    if (!resp.ok || !resultado.ok) throw new Error(resultado.erro || 'Não foi possível excluir o clipe.');
-                    item.remove();
-                    if (!lista.querySelector('.drive-arquivo')) { const vazio=document.createElement('p'); vazio.textContent='Sua Biblioteca está vazia. Os próximos clipes aparecerão aqui.'; lista.appendChild(vazio); }
-                  } catch (erro) { alert(erro.message || 'Erro ao excluir o clipe.'); excluir.disabled=false; excluir.textContent='Excluir'; }
-                });
-                acoes.appendChild(excluir);
-                item.appendChild(info);
-                item.appendChild(preview);
-                item.appendChild(acoes);
-                lista.appendChild(item);
-              });
-            }
-          } catch (e) { lista.textContent='Não foi possível carregar os clipes agora. Atualize a página para tentar novamente.'; }
-        }
-      } else {
-        ds.innerHTML = '<i aria-hidden="true"></i> Google Drive ainda não conectado';
-        const lista = document.getElementById('drive-arquivos'); if (lista) lista.textContent='Conecte seu Google Drive para visualizar seus clipes nesta página.';
-        if (dd.configurado === false) { const m=document.getElementById('drive-mensagem'); if(m) m.textContent='A configuração do Google Drive ainda está pendente no servidor.'; }
-      }
-    } catch (_) { ds.textContent='Não foi possível verificar o Google Drive'; }
-  }
+  const link=document.getElementById('menu-conta');
+  if(link){try{const r=await fetch('/api/auth/me',{credentials:'same-origin',cache:'no-store'});if(r.ok){const d=await r.json();const t=link.querySelector('span:last-child');if(d.autenticado){if(t)t.textContent='Minha conta';link.title='Conectado como '+(d.email||'usuário');link.setAttribute('aria-label','Minha conta');}else{if(t)t.textContent='Entrar / Criar conta';link.removeAttribute('title');link.setAttribute('aria-label','Entrar ou criar conta');}}}catch(_){}}
+  const ds=document.getElementById('drive-status');if(!ds)return;const lista=document.getElementById('drive-arquivos');let arquivosAtuais=[];
+  function renderizar(){if(!lista)return;const busca=(document.getElementById('drive-busca')?.value||'').trim().toLocaleLowerCase('pt-BR');const ordem=document.getElementById('drive-ordem')?.value||'recentes';const pf=document.getElementById('drive-plataforma')?.value||'';const cf=document.getElementById('drive-canal')?.value||'';const filtrados=arquivosAtuais.filter(a=>(a.nome||'').toLocaleLowerCase('pt-BR').includes(busca)&&(!pf||(a.plataforma||'outros')===pf)&&(!cf||(a.canal||'')===cf));filtrados.sort((a,b)=>ordem==='nome'?(a.nome||'').localeCompare(b.nome||'','pt-BR'):ordem==='tamanho'?Number(b.tamanho||0)-Number(a.tamanho||0):ordem==='antigos'?String(a.criado||'').localeCompare(String(b.criado||'')):String(b.criado||'').localeCompare(String(a.criado||'')));const total=document.getElementById('drive-total');if(total)total.textContent=filtrados.length+' de '+arquivosAtuais.length+' clipe(s)';lista.replaceChildren();if(!filtrados.length){const v=document.createElement('p');v.textContent=arquivosAtuais.length?'Nenhum clipe corresponde à busca.':'Sua Biblioteca está vazia. Os próximos clipes aparecerão aqui.';lista.appendChild(v);return;}
+    filtrados.forEach(function(arq){const item=document.createElement('div');item.className='drive-arquivo';const info=document.createElement('div');const nome=document.createElement('strong');nome.textContent=arq.nome||'Clipe.mp4';info.appendChild(nome);const tam=document.createElement('small');const bytes=Number(arq.tamanho||0);const data=arq.criado?new Date(arq.criado).toLocaleDateString('pt-BR'):'';tam.textContent=(arq.plataforma?(arq.plataforma==='tiktok'?'TikTok':'Kick')+' · @'+(arq.canal||'')+' · ':'')+(bytes?(bytes/1048576).toFixed(1)+' MB':'Vídeo MP4')+(data?' · '+data:'');info.appendChild(tam);const preview=document.createElement('div');preview.className='drive-preview';const player=document.createElement('video');player.controls=true;player.playsInline=true;player.preload='none';player.setAttribute('aria-label','Reprodutor do clipe '+(arq.nome||''));if(arq.miniatura)player.poster=arq.miniatura;player.src='/api/google/drive/video/'+encodeURIComponent(arq.id);player.addEventListener('error',function(){if(preview.querySelector('.erro-preview'))return;const aviso=document.createElement('small');aviso.className='erro-preview';aviso.textContent='Prévia indisponível no momento. Atualize a página ou tente novamente em instantes.';aviso.style.cssText='display:block;padding:8px;color:#f0b4a8';preview.appendChild(aviso);});preview.appendChild(player);const acoes=document.createElement('div');acoes.className='drive-acoes';const excluir=document.createElement('button');excluir.type='button';excluir.className='drive-excluir';excluir.textContent='Excluir';excluir.addEventListener('click',async function(){if(!confirm('Excluir "'+(arq.nome||'Clipe.mp4')+'" do Google Drive? Essa ação não pode ser desfeita.'))return;excluir.disabled=true;excluir.textContent='Excluindo...';try{const resp=await fetch('/api/google/drive/files/'+encodeURIComponent(arq.id),{method:'DELETE',credentials:'same-origin',headers:{'Accept':'application/json'}});const resultado=await resp.json();if(!resp.ok||!resultado.ok)throw new Error(resultado.erro||'Não foi possível excluir o clipe.');arquivosAtuais=arquivosAtuais.filter(x=>x.id!==arq.id);renderizar();}catch(e){alert(e.message||'Erro ao excluir o clipe.');excluir.disabled=false;excluir.textContent='Excluir';}});acoes.appendChild(excluir);item.appendChild(info);item.appendChild(preview);item.appendChild(acoes);lista.appendChild(item);});}
+  function atualizarCanais(){const s=document.getElementById('drive-canal');if(!s)return;const atual=s.value;const nomes=[...new Set(arquivosAtuais.map(a=>a.canal).filter(Boolean))].sort();s.replaceChildren(new Option('Todos os canais',''));nomes.forEach(n=>s.appendChild(new Option(n,n)));if(nomes.includes(atual))s.value=atual;}
+  async function carregarArquivos(){if(lista)lista.textContent='Atualizando seus clipes...';try{const r=await fetch('/api/google/drive/files',{credentials:'same-origin',cache:'no-store'});const d=await r.json();if(!r.ok)throw new Error(d.erro||'Falha ao carregar');arquivosAtuais=d.arquivos||[];atualizarCanais();const f=document.getElementById('biblioteca-ferramentas');if(f)f.hidden=false;renderizar();}catch(e){if(lista)lista.textContent='Não foi possível carregar os clipes agora. Tente atualizar novamente.';}}
+  document.getElementById('drive-busca')?.addEventListener('input',renderizar);document.getElementById('drive-ordem')?.addEventListener('change',renderizar);document.getElementById('drive-plataforma')?.addEventListener('change',renderizar);document.getElementById('drive-canal')?.addEventListener('change',renderizar);document.getElementById('drive-atualizar')?.addEventListener('click',carregarArquivos);
+  try{const r=await fetch('/api/google/drive/status',{credentials:'same-origin',cache:'no-store'});const d=await r.json();if(!d.autenticado){ds.innerHTML='<i aria-hidden="true"></i> Entre na sua conta para conectar';const b=document.getElementById('drive-conectar');if(b)b.href='/conta?proxima=/biblioteca';}else if(d.conectado){ds.innerHTML='<i aria-hidden="true" style="background:#58e879"></i> Google Drive conectado';const m=document.getElementById('drive-mensagem');if(m)m.textContent='Drive conectado: '+(d.email||'sua conta Google')+'. Seus próximos clipes serão enviados automaticamente para sua pasta Clipador.';const b=document.getElementById('drive-conectar');if(b)b.textContent='Reconectar Google Drive';await carregarArquivos();}else{ds.innerHTML='<i aria-hidden="true"></i> Google Drive ainda não conectado';if(lista)lista.textContent='Conecte seu Google Drive para visualizar seus clipes nesta página.';if(d.configurado===false){const m=document.getElementById('drive-mensagem');if(m)m.textContent='A configuração do Google Drive ainda está pendente no servidor.';}}}catch(_){ds.textContent='Não foi possível verificar o Google Drive';}
 })();
 </script>'''
+
     pagina = pagina.replace("</body>", script_sessao.replace("__NONCE__", g.nonce) + "\n</body>", 1)
     return Response(pagina, mimetype="text/html")
 
@@ -7476,7 +7558,8 @@ def iniciar():
     cota = int(math.ceil(minutos * 60 / seg))   # 1 clipe por trecho de `seg` segundos
     usuario = _auth_usuario_atual()
     job_id, erro = criar_job("live", cota, tamanho_clipe=seg, formato=formato, qualidade=ler_qualidade(dados),
-                             user_id=usuario.get("id") if usuario else None)
+                             minutos_total=minutos, plataforma=plataforma,
+                             canal=_canal_da_url(url, plataforma), modo="live", user_id=usuario.get("id") if usuario else None)
     if erro:
         return jsonify({"id": "", "erro": erro}), 429
     iniciar_thread(job_id, gravar, url, minutos, seg, formato)
@@ -7498,6 +7581,7 @@ def iniciar_vod():
 
     usuario = _auth_usuario_atual()
     job_id, erro = criar_job("vod", qtd, tamanho_clipe=seg, formato=formato, qualidade=ler_qualidade(dados),
+                             plataforma="kick", canal=slug_da_url(url).lower(), modo="vod",
                              user_id=usuario.get("id") if usuario else None)
     if erro:
         return jsonify({"id": "", "erro": erro}), 429
@@ -7535,6 +7619,9 @@ def mais_clipes(job_id):
         if not ok:
             return jsonify({"erro": erro_cota(len(restantes), usados_cota, espera)}), 429
         j["cota"] = len(restantes)
+        j["inicio_ts"] = time.time()
+        j["modo_exec"] = "mais"
+        j["drive_antes"] = int(j.get("drive_uploads") or 0)
         j["clipes_antes"] = int(j.get("clipes") or 0)
         j["usados"] = usados + len(restantes)
         j["estado"] = "fila"
@@ -7589,6 +7676,121 @@ def api_vod_teste():
     return jsonify(info)
 
 
+# ============================== PAINEL, HISTÓRICO E BIBLIOTECA ==============================
+ARQ_HISTORICO = os.path.join(DADOS, "historico.jsonl")   # use CLIPADOR_DADOS_DIR num volume para não perder ao reiniciar
+HISTORICO_MAX_BYTES = 3 * 1024 * 1024
+HISTORICO_MAX_LINHAS = 3000
+HISTORICO_EXIBIDO = 100
+_HIST_LOCK = threading.Lock()
+_DRIVE_CONTAGEM = {}
+RE_CLIPE_DRIVE = re.compile(r"^(kick|tiktok)__([A-Za-z0-9._-]{1,40})__clipe_\d+_")
+
+
+def _canal_da_url(url, plataforma):
+    if plataforma == "tiktok":
+        m = re.search(r"/@([A-Za-z0-9._-]{1,40})", urlparse(url).path)
+        return m.group(1).lower() if m else ""
+    return slug_da_url(url).lower()
+
+
+def _classificar_clipe(nome):
+    """Plataforma e canal a partir do nome do arquivo no Drive (clipes antigos ficam sem classificação)."""
+    m = RE_CLIPE_DRIVE.match(nome or "")
+    return {"plataforma": m.group(1), "canal": m.group(2)} if m else {"plataforma": "", "canal": ""}
+
+
+def _historico_registrar(reg):
+    linha = json.dumps(reg, ensure_ascii=False, separators=(",", ":"))
+    try:
+        with _HIST_LOCK:
+            with open(ARQ_HISTORICO, "a", encoding="utf-8") as f:
+                f.write(linha + "\n")
+            if os.path.getsize(ARQ_HISTORICO) > HISTORICO_MAX_BYTES:
+                with open(ARQ_HISTORICO, encoding="utf-8") as f:
+                    linhas = f.readlines()[-HISTORICO_MAX_LINHAS:]
+                tmp = ARQ_HISTORICO + ".tmp"
+                with open(tmp, "w", encoding="utf-8") as f:
+                    f.writelines(linhas)
+                os.replace(tmp, ARQ_HISTORICO)
+    except OSError:
+        log.exception("Falha ao gravar o histórico")
+
+
+def _historico_ler(user_id):
+    try:
+        with _HIST_LOCK:
+            with open(ARQ_HISTORICO, encoding="utf-8") as f:
+                linhas = f.readlines()
+    except OSError:
+        return []
+    itens = []
+    for linha in linhas:
+        try:
+            r = json.loads(linha)
+        except ValueError:
+            continue
+        if isinstance(r, dict) and str(r.get("user_id")) == str(user_id):
+            itens.append(r)
+    return itens
+
+
+def _drive_contar(user_id):
+    """Quantos clipes a pessoa tem na pasta do Drive (guardado 60 s para não consultar o Google a cada atualização)."""
+    agora = time.time()
+    c = _DRIVE_CONTAGEM.get(user_id)
+    if c and agora - c[0] < 60:
+        return c[1]
+    n = None
+    try:
+        from urllib.parse import urlencode
+        access = _google_drive_token_usuario(user_id)
+        pasta = _google_drive_pasta(access)
+        url = "https://www.googleapis.com/drive/v3/files?" + urlencode({
+            "q": "'%s' in parents and mimeType='video/mp4' and trashed=false" % pasta,
+            "spaces": "drive", "pageSize": "1000", "fields": "files(id)"})
+        n = len(_google_drive_json(access, "GET", url).get("files") or [])
+    except Exception:
+        log.warning("Contagem do Drive indisponível")
+    if len(_DRIVE_CONTAGEM) > 500:
+        _DRIVE_CONTAGEM.clear()
+    _DRIVE_CONTAGEM[user_id] = (agora, n)
+    return n
+
+
+@app.route("/painel")
+def pagina_painel():
+    stat_visita(ip_cliente())
+    return _responder_pagina("painel")
+
+
+@app.route("/api/painel")
+@limitar("painel", 30)
+def api_painel():
+    usuario = _auth_usuario_atual()
+    if not usuario:
+        return jsonify({"autenticado": False}), 401
+    uid = usuario["id"]
+    historico = _historico_ler(uid)
+    agora = time.time()
+    with JOBS_LOCK:
+        meus = [(k, j) for k, j in JOBS.items() if j.get("user_id") == uid and job_ativo(j)]
+        andamento = []
+        for k, j in meus:
+            ini = float(j.get("inicio_ts") or agora)
+            andamento.append({"job": k[:8], "plataforma": j.get("plataforma") or "", "canal": j.get("canal") or "",
+                              "modo": j.get("modo_exec") or j.get("modo") or "", "inicio": int(ini),
+                              "duracao_s": int(max(0, agora - ini)), "clipes": int(j.get("clipes") or 0),
+                              "drive": int(j.get("drive_uploads") or 0), "resultado": "andamento"})
+        capturas = sum(1 for _, j in meus if j.get("modo") == "live")
+        em_curso = sum(a["clipes"] - 0 for a in andamento)
+    gerados = sum(int(h.get("clipes") or 0) for h in historico) + em_curso
+    recentes = []
+    for h in reversed(historico[-HISTORICO_EXIBIDO:]):
+        recentes.append({k: h.get(k) for k in ("job", "plataforma", "canal", "modo", "inicio", "duracao_s", "clipes", "drive", "resultado")})
+    return jsonify({"autenticado": True, "clipes_gerados": gerados, "no_drive": _drive_contar(uid),
+                    "capturas": capturas, "historico": andamento + recentes})
+
+
 @app.route("/status/<job_id>")
 @limitar("status", 90)
 def status(job_id):
@@ -7605,8 +7807,24 @@ def status(job_id):
             erros_drive = j.get("drive_errors") or []
             if erros_drive:
                 diagnostico += "\nAvisos de envio: " + " | ".join(erros_drive[-3:])
+        estado_atual = j["estado"]
+        progresso = 100 if estado_atual == "fim" else 0 if estado_atual == "erro" else 6
+        etapa = {"fila": 5, "iniciando": 8, "abrindo": 15, "analisando": 35, "gravando": 20, "convertendo": 72}.get(estado_atual, 8)
+        if estado_atual == "gravando":
+            total_s = max(60, float(j.get("minutos_total") or 1) * 60)
+            decorrido = max(0, time.time() - float(j.get("inicio_ts") or time.time()))
+            etapa = min(68, 20 + (decorrido / total_s) * 48)
+        elif estado_atual == "convertendo":
+            m = re.search(r"(\d+) de (\d+)", str(j.get("msg") or ""))
+            if m and int(m.group(2)) > 0:
+                etapa = min(96, 72 + (int(m.group(1)) / int(m.group(2))) * 24)
+        enviados = int(j.get("drive_uploads") or 0)
+        drive_pendentes = max(0, int(j.get("clipes") or 0) - enviados) if j.get("user_id") else 0
         return jsonify({
-            "estado": j["estado"],
+            "estado": estado_atual,
+            "progresso": round(progresso if estado_atual in ("fim", "erro") else etapa),
+            "drive_ativo": bool(j.get("user_id")),
+            "drive_pendentes": drive_pendentes,
             "msg": j["msg"],
             "clipes": j["clipes"],
             "diag": diagnostico,
