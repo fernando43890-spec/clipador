@@ -2055,139 +2055,67 @@ HTML = r"""
   .btn-drive { display: inline-block; padding: 13px 22px; border-radius: 13px; background: var(--grad); color: var(--acc-ink); font-family: var(--display); font-weight: 700; text-decoration: none; box-shadow: 0 10px 28px var(--acc-glow); }
   .btn-drive:hover { filter: brightness(1.07); }
   .aviso { padding-top: 22px; border-top: 1px solid var(--borda); }
-  /* ---------- redesign visual v2: painel profissional ---------- */
-  :root {
-    --bg: #090d13;
-    --surface: #111925;
-    --surface-2: #182333;
-    --input: #0c131d;
-    --borda: rgba(168, 190, 220, .14);
-    --borda-forte: rgba(168, 190, 220, .28);
-    --lateral: 270px;
+
+  /* ===== RECONSTRUÇÃO VISUAL: interface limpa e funcional ===== */
+  :root { --bg:#090d13; --surface:#111923; --surface-2:#182331; --input:#0c131c; --borda:rgba(170,190,215,.13); --borda-forte:rgba(170,190,215,.25); --texto:#f3f6fb; --mutado:#8998ac; --lateral:248px; }
+  body { background:#090d13; }
+  .hero-pill,.hero-tl,.hero-sub,.passos,.beneficios,.menu-caption,.menu-help,.menu-separator,.btn-pix,.fmt-linha,.campo .dica,.aviso,.rodape { display:none !important; }
+  .topbar { z-index:300; }
+  .brand { gap:10px; }
+  .brand-logo { width:42px; height:42px; border-radius:12px; object-fit:cover; }
+  .brand-copy strong { font-size:1rem; letter-spacing:.04em; }
+  .brand-copy small { font-size:.68rem; }
+  .menu-link { min-height:46px; border-radius:11px; }
+  .menu-link[aria-current="page"] { background:var(--acc-soft); }
+  .menu-icon { width:30px; height:30px; }
+  .wrap { padding-top:26px; }
+  .layout { gap:20px; align-items:start; }
+  .hero-card,.caixa,.card-live,.tiktok-live-card { border:1px solid var(--borda); border-radius:18px; background:linear-gradient(160deg,rgba(255,255,255,.035),transparent 42%),var(--surface); box-shadow:0 16px 40px rgba(0,0,0,.18); }
+  .hero-card { padding:clamp(18px,2.2vw,28px); }
+  .hero-titulo { margin:0 0 22px; font-family:var(--display); font-size:clamp(1.45rem,2.4vw,1.9rem); line-height:1.12; letter-spacing:-.035em; }
+  .campo { margin-bottom:16px; }
+  .campo label { display:block; margin-bottom:8px; color:#cbd5e2; font-size:.82rem; font-weight:650; }
+  input,select,textarea { min-height:48px; border:1px solid var(--borda-forte); border-radius:11px; background:var(--input); color:var(--texto); box-shadow:none; }
+  input:focus,select:focus,textarea:focus { outline:2px solid var(--acc-glow); border-color:var(--verde); }
+  .linha-2 { gap:12px; }
+  .btn-principal { min-height:52px; margin-top:4px; border-radius:12px; font-size:.96rem; letter-spacing:.005em; box-shadow:0 10px 28px var(--acc-glow); }
+  .col-res { display:grid; gap:14px; }
+  .caixa { padding:18px; }
+  .caixa.vazio { min-height:210px; align-items:center; justify-content:center; text-align:center; gap:12px; }
+  .caixa.vazio svg { width:42px; opacity:.75; }
+  .caixa.vazio strong { font-size:.96rem; }
+  .caixa.vazio span { max-width:250px; color:var(--mutado); font-size:.82rem; }
+  .status-topo { margin-bottom:12px; }
+  .lives-sec { margin-top:30px; }
+  .lives-titulo { margin:0 0 16px; font-family:var(--display); font-size:1.35rem; letter-spacing:-.02em; }
+  .live-card,.tiktok-perfil-card { border:1px solid var(--borda); border-radius:15px; overflow:hidden; }
+  .live-card:hover,.tiktok-perfil-card:hover { border-color:var(--borda-forte); }
+  .live-card.destaque { border-color:var(--acc-glow); }
+  .modal { border:1px solid var(--borda-forte); border-radius:18px; }
+  @media (max-width:899px) {
+    .topbar { position:sticky; top:0; padding-top:env(safe-area-inset-top); }
+    .topbar-inner { min-height:64px; padding:9px 14px; }
+    .menu-toggle { order:2; width:44px; height:44px; margin-left:auto; z-index:302; }
+    .menu-site { display:none; position:fixed; z-index:301; top:calc(64px + env(safe-area-inset-top)); bottom:0; left:0; width:min(82vw,310px); max-width:calc(100vw - 52px); padding:18px 12px calc(24px + env(safe-area-inset-bottom)); overflow-y:auto; align-content:start; gap:7px; background:#111923; border:1px solid var(--borda); border-left:0; border-radius:0 18px 0 0; box-shadow:22px 0 60px rgba(0,0,0,.58); }
+    .menu-site.aberto { display:grid; }
+    body.menu-aberto::after { content:""; position:fixed; z-index:299; inset:0; background:rgba(2,5,9,.72); pointer-events:auto; }
+    .wrap { padding:18px 13px calc(32px + env(safe-area-inset-bottom)); }
+    .layout { grid-template-columns:minmax(0,1fr); gap:14px; }
+    .hero-card { padding:19px 15px; }
+    .hero-titulo { margin-bottom:19px; }
+    .col-res { min-width:0; }
+    .lives-sec { margin-top:24px; }
   }
-  body { background-image: radial-gradient(900px 520px at 82% -15%, rgba(86,242,111,.09), transparent 65%), linear-gradient(145deg,#090d13,#0d1420 58%,#090d13); }
-  .topbar { background: rgba(15,22,32,.96); backdrop-filter: blur(18px); }
-  .brand-logo { box-shadow: 0 0 0 1px var(--borda-forte), 0 8px 26px rgba(0,0,0,.3); }
-  .menu-site { width: min(50vw, 330px); background: #101824; border-right-color: var(--borda-forte); }
-  .menu-caption { text-transform: uppercase; letter-spacing: .11em; font-size: .66rem; }
-  .menu-link { min-height: 50px; border: 1px solid transparent; }
-  .menu-link[aria-current="page"] { border-color: var(--borda); }
-  .hero-card { position: relative; overflow: hidden; background: linear-gradient(145deg,rgba(25,39,55,.98),rgba(15,22,32,.98)); border-color: rgba(150,180,210,.2); border-radius: 24px; box-shadow: 0 24px 70px rgba(0,0,0,.32), inset 0 1px rgba(255,255,255,.045); }
-  .hero-card::after { content:""; position:absolute; width:260px; height:260px; right:-120px; top:-145px; border-radius:50%; background:var(--acc-glow); filter:blur(8px); pointer-events:none; }
-  .hero-titulo { max-width: 15ch; }
-  .caixa, .card-live, .live-card { border-color: var(--borda); box-shadow: 0 10px 30px rgba(0,0,0,.13); }
-  .caixa { border-radius: 18px; padding: 18px; }
-  input, select { border-radius: 13px; }
-  .btn-principal { border-radius: 14px; box-shadow: 0 10px 28px var(--acc-glow); }
-  .btn-mini { border-radius: 11px; }
-  .live-card { border-radius: 17px; }
-  .live-card.destaque { border-width: 1px; }
-  .biblioteca-pagina { max-width: 1180px; }
-  @media (max-width: 899px) {
-    .topbar { background: rgba(9,13,19,.94); backdrop-filter: blur(16px); }
-    .menu-site { width: min(50vw, 330px); min-width: 250px; top: calc(70px + env(safe-area-inset-top)); border-radius: 0 0 18px 0; }
-    .wrap { padding-top: 18px; }
-    .hero-card { padding: 23px 18px; }
-  }
-  @media (max-width: 520px) {
-    .menu-site { width: 50vw; min-width: 0; padding-left: 9px; padding-right: 9px; }
-    .menu-link { gap: 7px; padding: 0 7px; font-size: .78rem; }
-    .menu-caption { padding-left: 7px; font-size: .58rem; }
-    .menu-brand-logo, .menu-icon { width: 25px; height: 25px; flex-basis: 25px; }
-    .menu-help { padding: 10px; margin-left: 0; margin-right: 0; }
-    .menu-help strong { font-size: .74rem; }
-    .menu-help span { font-size: .68rem; }
-  }
-  @media (min-width: 900px) {
-    .topbar { background: linear-gradient(180deg,#121c29,#0e151f); box-shadow: 12px 0 38px rgba(0,0,0,.18); }
-    .topbar-inner { padding: 28px 17px 22px; }
-    .wrap { padding-top: 42px; }
-    .layout { gap: 28px; }
-    .col { gap: 18px; }
-    .hero-card { padding: 34px 30px; }
+  @media (min-width:900px) {
+    .topbar { position:fixed; inset:0 auto 0 0; z-index:300; width:var(--lateral); height:100vh; height:100dvh; padding:0; background:#111923; border-right:1px solid var(--borda); }
+    .topbar-inner { display:flex; flex-direction:column; align-items:stretch; justify-content:flex-start; gap:0; height:100%; padding:24px 15px; }
+    .brand { padding:4px 7px 22px; border-bottom:1px solid var(--borda); }
+    .menu-toggle { display:none; }
+    .menu-site { display:grid; position:static; width:100%; padding:18px 0 0; gap:5px; overflow:visible; border:0; background:transparent; box-shadow:none; }
+    .wrap { width:calc(100% - var(--lateral)); max-width:1640px; margin:0 0 0 var(--lateral); padding:30px clamp(22px,3vw,48px) 48px; }
+    .layout { grid-template-columns:minmax(0,1.04fr) minmax(0,.96fr); max-width:1500px; margin:0 auto; gap:20px; }
   }
 
-  /* REDESIGN ESTRUTURAL — dashboard Clipador */
-  :root { --dash-bg:#080d0b; --dash-panel:#101914; --dash-panel-2:#131f18; --dash-line:rgba(148,190,160,.14); --dash-text:#f2f7f3; --dash-muted:#91a197; }
-  html { scroll-behavior:smooth; }
-  body { background-color:var(--dash-bg); color:var(--dash-text); background-image:radial-gradient(900px 520px at 58% -15%,rgba(34,197,94,.10),transparent 65%),linear-gradient(145deg,#080d0b,#0b120e 55%,#080d0b); }
-  .topbar { position:fixed; z-index:1000; inset:0 auto 0 0; width:264px; height:100dvh; border:0; border-right:1px solid var(--dash-line); background:linear-gradient(180deg,#101a14 0%,#0b120e 100%); box-shadow:18px 0 55px rgba(0,0,0,.25); }
-  .topbar-inner { height:100%; width:100%; max-width:none; padding:27px 17px 20px; display:flex; flex-direction:column; align-items:stretch; justify-content:flex-start; gap:23px; }
-  .brand { width:100%; padding:5px 7px 18px; border-bottom:1px solid var(--dash-line); gap:12px; }
-  .brand-logo { width:54px!important; height:54px!important; border-radius:15px; object-fit:cover; }
-  .brand-copy strong { font-size:1.02rem; letter-spacing:.15em; }
-  .brand-copy small { color:#91a99a; font-size:.72rem; }
-  .menu-toggle { display:none!important; }
-  .menu-site { position:static!important; display:flex!important; visibility:visible!important; opacity:1!important; transform:none!important; width:100%!important; max-height:none!important; overflow:visible!important; padding:0!important; border:0!important; background:transparent!important; box-shadow:none!important; flex-direction:column; gap:7px; }
-  .menu-caption { margin:10px 0 4px; padding:0 11px; color:#71877a; font-size:.63rem; font-weight:800; letter-spacing:.15em; text-transform:uppercase; }
-  .menu-link { min-height:45px; width:100%; justify-content:flex-start; padding:0 12px; border-radius:12px; color:#b9c9bf; font-size:.86rem; font-weight:650; transition:background .18s,border-color .18s,color .18s; }
-  .menu-link:hover { background:rgba(58,190,99,.09); color:#fff; }
-  .menu-link[aria-current="page"] { color:#eaffef; background:linear-gradient(100deg,rgba(43,190,88,.20),rgba(43,190,88,.055)); border:1px solid rgba(74,222,128,.22); box-shadow:inset 3px 0 #42d66f; }
-  .menu-icon,.menu-brand-logo { border-radius:9px; }
-  .menu-separator { height:1px; background:var(--dash-line); margin:12px 4px; }
-  .menu-help { margin: auto 2px 0!important; padding:15px!important; border:1px solid rgba(74,222,128,.16); border-radius:15px; background:linear-gradient(145deg,rgba(34,197,94,.10),rgba(18,30,22,.8)); }
-  .menu-help strong { color:#e5f8e9; font-size:.82rem; }
-  .menu-help span { color:#91a397; font-size:.72rem; line-height:1.5; }
-  .btn-pix { width:100%; min-height:43px; justify-content:center; border-radius:12px; margin-top:auto; }
-  .wrap { width:calc(100% - 264px)!important; max-width:1500px!important; margin:0 0 0 264px!important; padding:36px clamp(22px,3vw,54px) 70px!important; }
-  .layout { display:grid!important; grid-template-columns:minmax(0,1.04fr) minmax(360px,.96fr)!important; align-items:start; gap:24px!important; max-width:1420px; margin:0 auto; }
-  .col { min-width:0; gap:20px!important; }
-  .hero-card { min-height:100%; padding:34px!important; border:1px solid rgba(74,222,128,.18)!important; border-radius:23px!important; background:linear-gradient(145deg,#142219 0%,#101914 58%,#0e1712 100%)!important; box-shadow:0 24px 70px rgba(0,0,0,.26),inset 0 1px rgba(255,255,255,.035)!important; }
-  .hero-card::after { background:rgba(34,197,94,.13)!important; }
-  .hero-pill { border:1px solid rgba(74,222,128,.2); background:rgba(34,197,94,.10); color:#a8f0ba; }
-  .hero-titulo { max-width:13ch!important; font-size:clamp(2.05rem,3.3vw,3.15rem)!important; line-height:1.04!important; letter-spacing:-.055em; }
-  .hero-sub { max-width:48ch; color:#a6b5aa; line-height:1.65; }
-  .passos { gap:9px; margin:24px 0 28px; }
-  .passos li { border:1px solid var(--dash-line); background:rgba(5,12,8,.25); border-radius:12px; padding:9px 10px; }
-  .campo { margin-bottom:17px; }
-  .campo label { color:#d9e8dd; font-size:.78rem; font-weight:750; letter-spacing:.015em; }
-  input,select,textarea { min-height:47px; border:1px solid rgba(148,190,160,.2)!important; background:#0a120d!important; color:#edf6ef!important; border-radius:12px!important; }
-  input:focus,select:focus,textarea:focus { border-color:#45d875!important; box-shadow:0 0 0 3px rgba(69,216,117,.12)!important; outline:0; }
-  .linha-2 { gap:13px; }
-  .btn-principal { min-height:52px; font-weight:850; letter-spacing:.01em; background:linear-gradient(110deg,#21a84f,#45db72)!important; color:#061109!important; border:0!important; box-shadow:0 12px 28px rgba(34,197,94,.19)!important; }
-  .btn-principal:hover { filter:brightness(1.07); transform:translateY(-1px); }
-  .caixa { border:1px solid var(--dash-line)!important; border-radius:19px!important; background:linear-gradient(145deg,#121c16,#0e1712)!important; box-shadow:0 15px 42px rgba(0,0,0,.18)!important; }
-  .col > .caixa, .col > section:not(.hero-card) { min-width:0; }
-  .live-card,.card-live { overflow:hidden; border:1px solid var(--dash-line)!important; border-radius:16px!important; background:#101a14!important; }
-  .live-card.destaque { border-color:rgba(74,222,128,.42)!important; box-shadow:0 12px 35px rgba(34,197,94,.09)!important; }
-  .biblioteca-pagina { max-width:1240px!important; }
-  .biblioteca-pagina .caixa { padding:22px; }
-  body.modo-tiktok { --dash-panel:#11151c; --dash-panel-2:#171d26; background-image:radial-gradient(850px 500px at 5% -10%,rgba(37,244,238,.10),transparent 62%),radial-gradient(850px 500px at 95% -10%,rgba(254,44,85,.10),transparent 62%),linear-gradient(145deg,#090d13,#0d1420 58%,#090d13); }
-  body.modo-tiktok .topbar { background:linear-gradient(180deg,#151922,#0d1119); }
-  body.modo-tiktok .menu-link[aria-current="page"] { background:linear-gradient(100deg,rgba(37,244,238,.14),rgba(254,44,85,.09)); border-color:rgba(37,244,238,.25); box-shadow:inset 3px 0 #25f4ee; }
-  body.modo-tiktok .hero-card { border-color:rgba(37,244,238,.2)!important; background:linear-gradient(145deg,#18202a,#121821 60%,#17151d)!important; }
-  @media(max-width:1100px) and (min-width:900px) { .layout { grid-template-columns:minmax(0,1fr) minmax(300px,.85fr)!important; } .hero-card { padding:25px!important; } }
-  @media(max-width:899px) {
-    .topbar { position:sticky; inset:auto; width:100%; height:auto; border-right:0; border-bottom:1px solid var(--dash-line); }
-    .topbar-inner { height:auto; padding:10px 15px; flex-direction:row; align-items:center; gap:10px; }
-    .brand { width:auto; padding:0; border:0; margin-right:auto; }
-    .brand-logo { width:43px!important; height:43px!important; }
-    .menu-toggle { display:flex!important; }
-    .menu-site { position:absolute!important; top:calc(100% + 1px)!important; left:0!important; width:min(50vw,330px)!important; min-width:245px!important; max-height:calc(100dvh - 85px)!important; overflow-y:auto!important; padding:14px 12px!important; border:1px solid var(--dash-line)!important; border-top:0!important; border-radius:0 0 17px 0!important; background:#101a14!important; box-shadow:18px 25px 45px rgba(0,0,0,.4)!important; visibility:hidden!important; opacity:0!important; transform:translateX(-12px)!important; pointer-events:none; }
-    .menu-site.aberto { display:flex!important; visibility:visible!important; opacity:1!important; transform:translateX(0)!important; pointer-events:auto; }
-    .menu-site.ativo,.menu-site.open { visibility:visible!important; opacity:1!important; transform:translateX(0)!important; pointer-events:auto; }
-    .btn-pix { width:auto; min-height:40px; padding:0 11px; margin:0; font-size:.72rem; }
-    .wrap { width:100%!important; max-width:none!important; margin:0!important; padding:20px 15px 55px!important; }
-    .layout { grid-template-columns:1fr!important; gap:18px!important; }
-    .hero-card { padding:24px 19px!important; }
-    .hero-titulo { max-width:17ch!important; font-size:clamp(2rem,8vw,2.7rem)!important; }
-  }
-  @media(max-width:520px) {
-    .menu-site { width:50vw!important; min-width:0!important; padding:12px 8px!important; }
-    .menu-link { min-height:43px; gap:6px; padding:0 7px; font-size:.73rem; }
-    .menu-caption { padding-left:7px; font-size:.57rem; }
-    .menu-help { padding:10px!important; }
-    .menu-help strong { font-size:.7rem; }
-    .menu-help span { font-size:.64rem; }
-    .btn-pix span { display:none; }
-    .btn-pix { width:40px; min-width:40px; padding:0; }
-    .wrap { padding-left:12px!important; padding-right:12px!important; }
-    .hero-card { padding:21px 15px!important; }
-    .passos { display:grid; grid-template-columns:1fr; }
-    .linha-2 { grid-template-columns:1fr 1fr; }
-  }
-
-  body.modo-tiktok { background-image: radial-gradient(850px 500px at 5% -10%,rgba(37,244,238,.1),transparent 62%),radial-gradient(850px 500px at 95% -10%,rgba(254,44,85,.1),transparent 62%),linear-gradient(145deg,#090d13,#0d1420 58%,#090d13); }
 </style>
 </head>
 <body class="modo-kick">
@@ -2202,34 +2130,21 @@ HTML = r"""
         <span></span><span></span><span></span>
       </button>
       <nav class="menu-site" id="menu-site" aria-label="Menu principal">
-        <div class="menu-caption">Menu principal</div>
-        <a href="/" class="menu-link" aria-current="page"><span class="menu-icon" aria-hidden="true">⌂</span><span>Visão geral</span></a>
-        <div class="menu-caption">Trocar plataforma</div>
+        
+        
+        
         <button type="button" class="menu-link" id="menu-clipar-kick" aria-current="page"><span class="menu-brand-logo kick" aria-hidden="true">K</span><span>Clipar Kick</span></button>
         <button type="button" class="menu-link" id="menu-clipar-tiktok"><span class="menu-brand-logo tiktok" aria-hidden="true">♪</span><span>Clipar TikTok</span></button>
-        <a href="/lives" class="menu-link kick-only" id="menu-lives-kick"><span class="menu-icon" aria-hidden="true">◉</span><span>Lives ao vivo na Kick</span></a>
-        <a href="/biblioteca" class="menu-link"><span class="menu-icon" aria-hidden="true">▣</span><span>Minha Biblioteca</span></a>
-        <a href="/conta" class="menu-link" id="menu-conta"><span class="menu-icon" aria-hidden="true">♙</span><span>Entrar / Criar conta</span></a>
-        <div class="menu-separator" aria-hidden="true"></div>
-        <div class="menu-caption">Comunidade</div>
-        <button type="button" class="menu-link menu-feedback" id="menu-feedback"><span class="menu-icon" aria-hidden="true">✉</span><span>Enviar feedback</span></button>
-        <div class="menu-help"><strong>Seu próximo clipe começa aqui</strong><span>Transforme os melhores momentos das lives em conteúdo pronto para compartilhar.</span></div>
+        <a href="/lives" class="menu-link kick-only" id="menu-lives-kick"><span class="menu-icon" aria-hidden="true">◉</span><span>Lives Kick</span></a>
+        <a href="/biblioteca" class="menu-link"><span class="menu-icon" aria-hidden="true">▣</span><span>Biblioteca</span></a>
+        <a href="/conta" class="menu-link" id="menu-conta"><span class="menu-icon" aria-hidden="true">♙</span><span>Minha conta</span></a>
+        <button type="button" id="menu-feedback" hidden></button>
       </nav>
-      <button type="button" class="btn-pix" id="abrir-pix"><i aria-hidden="true">♥</i><span>Ajude a manter o site no ar</span></button>
+      <button type="button" id="abrir-pix" hidden></button>
     </div>
   </header>
 
   <main class="wrap">
-    <section class="dashboard-welcome" aria-label="Painel principal">
-      <div class="welcome-copy">
-        <div class="welcome-eyebrow"><span class="welcome-dot"></span> CENTRAL DE CRIAÇÃO <span class="welcome-divider">/</span> <span id="welcome-platform">KICK LIVE</span></div>
-        <h1>Transforme lives em <em>momentos virais.</em></h1>
-        <p>Encontre os melhores momentos, gere seus clipes e organize tudo em um só lugar.</p>
-      </div>
-      <a class="welcome-action" href="#clipador"><span aria-hidden="true">＋</span> Criar clipes</a>
-      <div class="welcome-orbit" aria-hidden="true"><span></span><i></i><b></b></div>
-    </section>
-    <div class="dashboard-section-label"><span>01</span> ÁREA DE CLIPAGEM <i></i><small>Configure e acompanhe seus vídeos</small></div>
     <div class="layout">
       <div class="col col-form">
         <section class="hero-card" id="clipador">
@@ -2243,7 +2158,7 @@ HTML = r"""
             <path class="tl-cabeca" d="M196 14V52"/>
             <path class="tl-cabeca-topo" d="M188 4h16l-8 11z"/>
           </svg>
-          <h1 class="hero-titulo" id="hero-titulo">Transforme lives em clipes de 1 minuto</h1>
+          <h1 class="hero-titulo" id="hero-titulo">Criar clipe</h1>
           <p class="hero-sub" id="hero-sub">Corte trechos marcantes de lives da <strong>Kick</strong> de forma fácil e rápida. Lives antigas também estão disponíveis.</p>
 
           <ol class="passos" aria-label="Como funciona">
@@ -2344,7 +2259,7 @@ HTML = r"""
         <div class="caixa vazio oculto" id="vazio">
           <svg viewBox="0 0 48 48" fill="none" aria-hidden="true"><rect x="5" y="9" width="38" height="30" rx="6" stroke="#aeb2c2" stroke-width="2"/><path d="M20 18.5v11l9-5.5z" fill="#58e879"/></svg>
           <strong>Seus clipes vão aparecer aqui</strong>
-          <span id="vazio-ajuda">Cole o link de uma live da Kick, escolha como cortar e toque em cortar.</span>
+          <span id="vazio-ajuda">Seus clipes aparecerão aqui.</span>
         </div>
 
         <div class="caixa oculto" id="lista"></div>
@@ -2376,7 +2291,6 @@ HTML = r"""
       </div>
     </div>
 
-    <div class="dashboard-section-label lives-section-label"><span>02</span> CENTRAL DE TRANSMISSÕES <i></i><small>Escolha uma live para acompanhar</small></div>
     <section class="lives-sec kick-only" aria-labelledby="lives-titulo">
       <h2 class="lives-titulo" id="lives-titulo">Lives agora na Kick</h2>
       <div class="lives-layout" id="lives-layout">
@@ -2709,13 +2623,13 @@ function atualizarPlataformaUI() {
   $('url-label').textContent = tiktok ? 'Usuário do TikTok ou link da live' : 'Link da live ou vídeo';
   $('url').placeholder = tiktok ? '@usuario ou https://www.tiktok.com/@usuario/live' : 'https://kick.com/canal';
   $('brand-platform').textContent = tiktok ? 'Powered by TikTok LIVE' : 'Powered by Kick';
-  $('hero-titulo').textContent = tiktok ? 'Transforme lives do TikTok em clipes' : 'Transforme lives em clipes de 1 minuto';
+  $('hero-titulo').textContent = tiktok ? 'Transforme lives do TikTok em clipes' : 'Criar clipe';
   $('hero-sub').innerHTML = tiktok
     ? 'Capture os melhores momentos das lives do <strong>TikTok</strong> de forma fácil e rápida.'
     : 'Corte trechos marcantes de lives da <strong>Kick</strong> de forma fácil e rápida. Lives antigas também estão disponíveis.';
   $('vazio-ajuda').textContent = tiktok
     ? 'Informe o @usuário ou cole o link de uma live do TikTok para começar.'
-    : 'Cole o link de uma live da Kick, escolha como cortar e toque em cortar.';
+    : 'Seus clipes aparecerão aqui.';
   if (tiktok) {
     $('modo').value = 'ao_vivo';
     $('card-live').style.display = 'none';
@@ -3553,8 +3467,6 @@ $('btn-mais').addEventListener('click', maisClipes);
   });
 
   function selecionarPlataforma(nome) {
-    const welcomePlatform = $('welcome-platform');
-    if (welcomePlatform) welcomePlatform.textContent = nome === 'tiktok' ? 'TIKTOK LIVE' : 'KICK LIVE';
     const seletor = $('plataforma');
     if (!seletor) return;
     seletor.value = nome;
@@ -5566,95 +5478,36 @@ def frase_mais_repetida_chat(mensagens, inicio, fim):
         frase = frase[:97].rsplit(" ", 1)[0] + "..."
     return frase.upper()
 
-def achar_picos(tempos, duracao_s, quantidade, tamanho_clipe, mensagens=None):
-    """Classifica janelas de 30s por volume do chat e, em empate, por reação/diversidade.
-
-    O valor retornado continua sendo a quantidade REAL de mensagens, para manter
-    compatibilidade com a interface e com o restante do pipeline.
-    """
+def achar_picos(tempos, duracao_s, quantidade, tamanho_clipe):
+    """Janela deslizante de 30s; pega os maiores picos sem sobrepor.
+    Retorna [(inicio_s, msgs)] do pico mais forte ao mais fraco."""
     if not tempos or duracao_s <= 0:
         return []
-
     janela = 30
     n = int(duracao_s) + 1
     por_seg = [0] * (n + 1)
     for t in tempos:
-        try:
-            i = int(float(t))
-        except (TypeError, ValueError):
-            continue
+        i = int(t)
         if 0 <= i < n:
             por_seg[i] += 1
-
-    # Prepara os textos do chat uma única vez. A normalização impede que
-    # diferenças de maiúsculas/espaços contem como mensagens distintas.
-    eventos = []
-    reacao_re = re.compile(
-        r"(?:kkkk+|kkk+|😂|😭|🤣|🔥|💀|😱|👏|mds|wtf|carai|caralho|insano|clipa|[!?]{2,})",
-        re.IGNORECASE,
-    )
-    for m in mensagens or []:
-        if not isinstance(m, dict):
-            continue
-        try:
-            t = float(m.get("t", -1))
-        except (TypeError, ValueError):
-            continue
-        if not (0 <= t < n):
-            continue
-        texto = re.sub(r"https?://\S+", "", str(m.get("texto") or ""), flags=re.I)
-        texto = re.sub(r"\s+", " ", texto).strip().lower()
-        chave = re.sub(r"[^\wÀ-ÿ]+", " ", texto, flags=re.UNICODE).strip()
-        if len(chave) < 2:
-            chave = texto
-        eventos.append((t, chave, bool(reacao_re.search(texto))))
-    eventos.sort(key=lambda x: x[0])
-
-    # Janela móvel O(duração + mensagens), sem revarrer o chat para cada segundo.
+    soma = [0] * (n + 2)
+    for i in range(n + 1):
+        soma[i + 1] = soma[i] + por_seg[i]
     pontos = []
-    esquerda = direita = 0
-    textos_ativos = {}
-    reacoes = 0
-    total = 0
     for i in range(n):
-        limite = min(float(n), float(i + janela))
-        while direita < len(eventos) and eventos[direita][0] < limite:
-            _, chave, tem_reacao = eventos[direita]
-            total += 1
-            textos_ativos[chave] = textos_ativos.get(chave, 0) + 1
-            if tem_reacao:
-                reacoes += 1
-            direita += 1
-        while esquerda < direita and eventos[esquerda][0] < i:
-            _, chave, tem_reacao = eventos[esquerda]
-            total -= 1
-            restantes = textos_ativos.get(chave, 0) - 1
-            if restantes > 0:
-                textos_ativos[chave] = restantes
-            else:
-                textos_ativos.pop(chave, None)
-            if tem_reacao:
-                reacoes -= 1
-            esquerda += 1
-
-        # Volume é o critério principal. Reações e variedade só desempatem
-        # janelas com o mesmo número de mensagens, evitando premiar spam.
-        quantidade_msgs = por_seg[i:min(n, i + janela)]
-        volume = sum(quantidade_msgs)
-        if volume:
-            pontos.append((volume, reacoes, len(textos_ativos), -i, i))
-
+        j = min(n, i + janela)
+        pontos.append((soma[j] - soma[i], i))
     pontos.sort(reverse=True)
     escolhidos = []
-    for volume, _reacoes, _diversidade, _desempate, i in pontos:
-        if volume <= 0 or len(escolhidos) >= quantidade:
+    for score, i in pontos:
+        if score <= 0 or len(escolhidos) >= quantidade:
             break
         centro = i + janela // 2
         ini = max(0, centro - tamanho_clipe // 2)
         if ini + tamanho_clipe > duracao_s:
             ini = max(0, duracao_s - tamanho_clipe)
         if all(abs(ini - e[0]) >= max(tamanho_clipe, 90) for e in escolhidos):
-            escolhidos.append((ini, volume))
+            escolhidos.append((ini, score))
     return escolhidos
 
 
@@ -5939,7 +5792,7 @@ def gravar_vod(job_id, url, tamanho_clipe, quantidade, formato="original"):
 
     # guarda até 60 picos, do mais forte ao mais fraco
     tempos = [m["t"] for m in mensagens_chat if isinstance(m, dict) and "t" in m]
-    ranking = achar_picos(tempos, dur, 60, tamanho_clipe, mensagens=mensagens_chat)
+    ranking = achar_picos(tempos, dur, 60, tamanho_clipe)
     if not ranking:
         atualizar_job(job_id, estado="erro", msg="Não achei momentos de destaque no chat.", diag="")
         return
@@ -7576,17 +7429,6 @@ _STATS_HTML = """<!doctype html>
   th:first-child, td:first-child { text-align: left; }
   th { color: #a9bbae; font-weight: 600; }
   .peq { color: #a9bbae; font-size: .8rem; margin-top: 8px; }
-
-  /* Dashboard real: cabeçalho de página, hierarquia e painéis */
-  .dashboard-welcome{position:relative;isolation:isolate;display:flex;align-items:center;justify-content:space-between;gap:24px;min-height:194px;margin:0 auto 27px;padding:34px 38px;overflow:hidden;border:1px solid rgba(92,170,112,.23);border-radius:25px;background:linear-gradient(112deg,#14251a 0%,#101b15 53%,#111a16 100%);box-shadow:0 22px 58px rgba(0,0,0,.24)}
-  .welcome-copy{position:relative;z-index:2;max-width:680px}.welcome-eyebrow{display:flex;align-items:center;gap:9px;margin-bottom:13px;color:#9bb9a2;font-size:.67rem;font-weight:850;letter-spacing:.16em}.welcome-dot{width:7px;height:7px;border-radius:50%;background:#48df76;box-shadow:0 0 13px #48df76}.welcome-divider{color:#496251}.dashboard-welcome h1{max-width:18ch;margin:0;color:#f3faf4;font-size:clamp(2rem,3.4vw,3.1rem);font-weight:850;line-height:1.02;letter-spacing:-.055em}.dashboard-welcome h1 em{color:#69e88c;font-style:normal}.dashboard-welcome p{margin:13px 0 0;color:#a6b8aa;font-size:.96rem;line-height:1.55}.welcome-action{position:relative;z-index:3;display:inline-flex;align-items:center;justify-content:center;gap:9px;flex:none;min-height:48px;padding:0 19px;border:1px solid rgba(108,232,143,.38);border-radius:13px;background:linear-gradient(110deg,#28b85b,#54df7d);color:#07130a;text-decoration:none;font-size:.86rem;font-weight:850;box-shadow:0 10px 30px rgba(45,190,91,.18);transition:transform .18s,filter .18s}.welcome-action:hover{transform:translateY(-2px);filter:brightness(1.07)}.welcome-action span{font-size:1.25rem;line-height:1}
-  .welcome-orbit{position:absolute;z-index:1;right:9%;top:50%;width:245px;height:245px;transform:translateY(-50%);border:1px solid rgba(105,232,140,.11);border-radius:50%;pointer-events:none}.welcome-orbit:before,.welcome-orbit:after{content:"";position:absolute;border:1px solid rgba(105,232,140,.10);border-radius:50%;inset:22px}.welcome-orbit:after{inset:48px}.welcome-orbit span{position:absolute;inset:81px;border-radius:50%;background:radial-gradient(circle,rgba(79,221,119,.22),rgba(79,221,119,.025) 70%)}.welcome-orbit i,.welcome-orbit b{position:absolute;width:9px;height:9px;border-radius:50%;background:#66e88b;box-shadow:0 0 18px #66e88b}.welcome-orbit i{top:38px;right:42px}.welcome-orbit b{bottom:45px;left:37px;width:6px;height:6px;opacity:.65}
-  .dashboard-section-label{display:flex;align-items:center;gap:11px;margin:0 auto 14px;color:#d9e9dc;font-size:.72rem;font-weight:850;letter-spacing:.13em}.dashboard-section-label>span{display:grid;place-items:center;width:27px;height:27px;border:1px solid rgba(92,210,125,.28);border-radius:8px;background:rgba(48,177,88,.1);color:#74e894;font-size:.68rem}.dashboard-section-label>i{height:1px;flex:1;background:linear-gradient(90deg,rgba(121,163,132,.22),transparent)}.dashboard-section-label small{color:#75897b;font-size:.72rem;font-weight:500;letter-spacing:0;white-space:nowrap}.lives-section-label{margin-top:37px}
-  .layout{margin-bottom:4px}.col-form,.col-res{align-content:start}.col-form .hero-card{min-height:0}.col-res{position:relative}.beneficios{margin-top:2px}.lives-sec{margin-top:0!important;padding:23px;border:1px solid rgba(148,190,160,.12);border-radius:22px;background:linear-gradient(145deg,rgba(17,28,21,.82),rgba(10,17,13,.72))}.lives-titulo{margin-top:0;padding-bottom:14px;font-size:1.28rem!important;font-weight:800;letter-spacing:-.025em}
-  body.modo-tiktok .welcome-eyebrow{color:#a5c7c5}body.modo-tiktok .welcome-dot{background:#25f4ee;box-shadow:0 0 13px #25f4ee}body.modo-tiktok .dashboard-welcome{border-color:rgba(37,244,238,.22);background:linear-gradient(112deg,#17242a 0%,#151a23 54%,#21151d 100%)}body.modo-tiktok .dashboard-welcome h1 em{color:#25f4ee}body.modo-tiktok .welcome-action{border-color:rgba(37,244,238,.35);background:linear-gradient(105deg,#25d9d2,#fe4770)}body.modo-tiktok .dashboard-section-label>span{border-color:rgba(37,244,238,.3);background:rgba(37,244,238,.08);color:#25f4ee}body.modo-tiktok .lives-sec{border-color:rgba(37,244,238,.14);background:linear-gradient(145deg,rgba(18,27,34,.9),rgba(19,16,24,.8))}
-  @media(min-width:900px){.dashboard-welcome,.dashboard-section-label,.layout,.lives-sec{max-width:1420px}.dashboard-welcome{margin-top:0}.layout{grid-template-columns:minmax(0,1.02fr) minmax(370px,.98fr)!important;gap:25px!important}.col-res>.caixa{padding:21px}.hero-card{padding:34px!important}}
-  @media(max-width:899px){.dashboard-welcome{min-height:175px;margin-bottom:22px;padding:25px 22px}.welcome-orbit{right:-65px;opacity:.65}.welcome-action{align-self:flex-end}.dashboard-section-label{flex-wrap:wrap}.dashboard-section-label small{width:100%;padding-left:38px}.lives-sec{padding:16px}}
-  @media(max-width:520px){.dashboard-welcome{display:block;min-height:0;padding:23px 18px;border-radius:19px}.dashboard-welcome h1{max-width:15ch;font-size:2.05rem}.dashboard-welcome p{max-width:31ch;font-size:.86rem}.welcome-action{margin-top:18px;min-height:43px}.welcome-orbit{right:-118px;top:35%;opacity:.4}.dashboard-section-label{gap:8px;font-size:.64rem}.dashboard-section-label small{font-size:.68rem}.lives-section-label{margin-top:28px}.lives-sec{border-radius:17px}}
 </style></head><body><main>
 <h1>Estatísticas</h1>
 <div class="card">__RESUMO__</div>
