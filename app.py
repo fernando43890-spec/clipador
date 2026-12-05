@@ -2244,7 +2244,7 @@ HTML = r"""
 
     <section class="lives-sec tiktok-only" id="tiktok-lives-sec" aria-labelledby="tiktok-lives-titulo">
       <div class="tiktok-previa-bloco" id="tiktok-previa-bloco">
-      <h2 class="lives-titulo">Em destaque: a live mais assistida</h2>
+      <h2 class="lives-titulo">Prévia da live escolhida</h2>
       <article class="tiktok-live-card">
         <div class="live-info">
           <span class="avatar" aria-hidden="true">T</span>
@@ -2259,7 +2259,7 @@ HTML = r"""
         <div class="tiktok-live-actions">
           <button type="button" class="sec" id="tiktok-live-som">Ativar som</button>
         </div>
-        <p id="tiktok-live-status" role="status" aria-live="polite">A live mais assistida abre aqui automaticamente, sem som. Você também pode escolher outra nas lives abaixo.</p>
+        <p id="tiktok-live-status" role="status" aria-live="polite">Escolha uma live nos cards abaixo para assistir aqui, sem som.</p>
       </article>
       </div>
       <h2 class="lives-titulo" id="tiktok-lives-titulo">Lives agora no TikTok</h2>
@@ -2575,7 +2575,7 @@ function atualizarPlataformaUI() {
   if (tiktok) {
     $('modo').value = 'ao_vivo';
     $('card-live').style.display = 'none';
-    if (tiktokStatus) tiktokStatus.textContent = 'Escolha um perfil acima ou digite o @usuário e toque fora do campo para iniciar a prévia.';
+    if (tiktokStatus && !tiktokHlsToken && !tiktokPreviewIniciando) tiktokStatus.textContent = 'Escolha uma live nos cards abaixo para assistir aqui, sem som.';
   } else if (typeof pararPreviewTikTok === 'function' && tiktokHlsToken) {
     pararPreviewTikTok();
   }
@@ -2592,9 +2592,6 @@ $('url').addEventListener('keydown', function (e) {
 const PERFIS_TIKTOK = /*__PERFIS_TIKTOK__*/ [];
 const tiktokPerfisGrid = $('tiktok-perfis-grid');
 let tiktokPerfilSelecionado = '';
-let tiktokAutoPrevia = false;
-let tiktokEscolhaAutomatica = false;
-let tiktokAutoPausaAte = 0;
 const tiktokPerfilCards = Object.create(null);
 function marcarDestaqueTikTok() {
   const naPrevia = (tiktokHlsToken || tiktokPreviewIniciando) ? tiktokPerfilSelecionado : '';
@@ -2636,9 +2633,6 @@ function montarPerfisTikTok() {
     botao.type = 'button'; botao.disabled = true;
     botao.addEventListener('click', function() {
       if (card.dataset.status !== 'online') return;
-      const automatico = tiktokAutoPrevia && !tiktokPerfilSelecionado;
-      tiktokEscolhaAutomatica = automatico;
-      tiktokAutoPrevia = false;
       tiktokPerfilSelecionado = perfil.usuario;
       tiktokPerfisGrid.querySelectorAll('.tiktok-perfil-card').forEach(function(item) {
         item.classList.toggle('selecionado', item.dataset.usuario === perfil.usuario);
@@ -2651,7 +2645,7 @@ function montarPerfisTikTok() {
       $('tiktok-live-status').textContent = 'Conectando à live de @' + perfil.usuario + '...';
       iniciarPreviewTikTok();
       marcarDestaqueTikTok();
-      if (!automatico) $('tiktok-lives-sec').scrollIntoView({behavior:'smooth', block:'start'});
+      $('tiktok-lives-sec').scrollIntoView({behavior:'smooth', block:'start'});
     });
     card.appendChild(topo); card.appendChild(miniatura); card.appendChild(publico); card.appendChild(botao);
     tiktokPerfisGrid.appendChild(card);
@@ -2685,26 +2679,9 @@ function atualizarCardsTikTok(lista) {
   });
   // O perfil que está na prévia sai da grade de baixo (não aparece duas vezes).
   marcarDestaqueTikTok();
-  // O card da prévia só existe enquanto há alguém online, uma prévia tocando ou um perfil escolhido.
-  const alguemOnline = lista.some(function(i) { return i.status === 'online'; });
+  // O card da prévia só aparece depois que você escolhe uma live.
   const bloco = $('tiktok-previa-bloco');
-  if (bloco) bloco.classList.toggle('ativo', alguemOnline || !!tiktokHlsToken || tiktokPreviewIniciando || !!tiktokPerfilSelecionado);
-  // Prévia automática: enquanto ninguém foi escolhido e nada está tocando, abre o perfil online com mais viewers.
-  // Tenta de novo a cada atualização (se uma tentativa falhar, a próxima volta a tentar). Não briga com a escolha manual.
-  if (document.body.classList.contains('modo-tiktok') && !tiktokPerfilSelecionado && !tiktokHlsToken && !tiktokPreviewIniciando && !document.hidden && Date.now() > tiktokAutoPausaAte) {
-    const online = lista.filter(function(i) { return i.status === 'online'; });
-    online.sort(function(a, b) {
-      const va = typeof a.viewers === 'number' ? a.viewers : -1;
-      const vb = typeof b.viewers === 'number' ? b.viewers : -1;
-      return vb - va;
-    });
-    const melhor = online[0];
-    const refsMelhor = melhor && tiktokPerfilCards[melhor.usuario];
-    if (refsMelhor && !refsMelhor.botao.disabled) {
-      tiktokAutoPrevia = true;
-      refsMelhor.botao.click();
-    }
-  }
+  if (bloco) bloco.classList.toggle('ativo', !!tiktokHlsToken || tiktokPreviewIniciando || !!tiktokPerfilSelecionado);
 }
 async function atualizarStatusPerfisTikTok() {
   if (document.hidden || !PERFIS_TIKTOK.length) return;
@@ -2908,12 +2885,6 @@ async function iniciarPreviewTikTok() {
     }
     tiktokStatus.textContent = mensagem;
     await encerrarHlsTikTok();
-    if (tiktokEscolhaAutomatica) {   // a escolha foi do site, não sua: libera para tentar de novo depois de 2 min
-      tiktokPerfilSelecionado = '';
-      tiktokEscolhaAutomatica = false;
-      tiktokAutoPausaAte = Date.now() + 120000;
-      tiktokPerfisGrid.querySelectorAll('.tiktok-perfil-card.selecionado').forEach(function(c) { c.classList.remove('selecionado'); });
-    }
   } finally {
     tiktokPreviewIniciando = false;
     marcarDestaqueTikTok();
@@ -6842,6 +6813,30 @@ def _atualizar_status_tiktok():
     return perfis
 
 
+def _ordenar_perfis_tiktok(perfis):
+    """Mantém lives primeiro e ordena as que estão ao vivo pelo público (maior para menor).
+
+    Perfis sem contagem válida ficam depois das lives com público conhecido;
+    offline e status incerto permanecem abaixo das transmissões online.
+    A ordenação é estável para não fazer os cards ficarem pulando quando há empate.
+    """
+    prioridade_status = {"online": 0, "offline": 1, "incerto": 2}
+
+    def chave(perfil):
+        status = perfil.get("status", "incerto")
+        publico = perfil.get("viewers")
+        publico_valido = (
+            isinstance(publico, (int, float))
+            and not isinstance(publico, bool)
+            and publico >= 0
+        )
+        if status == "online":
+            return (0, 0 if publico_valido else 1, -int(publico) if publico_valido else 0)
+        return (prioridade_status.get(status, 2), 0, 0)
+
+    return sorted(perfis, key=chave)
+
+
 @app.route("/api/tiktok/perfis/status")
 @limitar("tiktok_status", 30)
 def api_tiktok_status_perfis():
@@ -6868,6 +6863,8 @@ def api_tiktok_status_perfis():
         q = {k: v for k, v in p.items() if not k.startswith("_")}
         q["thumb"] = p["status"] == "online" and p["usuario"] in _TIKTOK_THUMBS
         publico.append(q)
+    # A API já entrega a mesma ordem usada na tela: lives com mais espectadores primeiro.
+    publico = _ordenar_perfis_tiktok(publico)
     resp = jsonify({"perfis": publico})
     resp.headers["Cache-Control"] = "no-store"
     return resp
