@@ -34,6 +34,7 @@ Variáveis novas de segurança:
                               senão os feedbacks somem quando o servidor reinicia. Sem definir, usa CLIPADOR_DIR.
 """
 import base64
+import collections
 import contextlib
 import functools
 import hashlib
@@ -2136,6 +2137,7 @@ HTML = r"""
         <a href="/lives" class="menu-link kick-only" id="menu-lives-kick"><span class="menu-icon" aria-hidden="true">◉</span><span>Lives ao vivo na Kick</span></a>
         <a href="/biblioteca" class="menu-link"><span class="menu-icon" aria-hidden="true">▣</span><span>Minha Biblioteca</span></a>
         <a href="/painel" class="menu-link"><span class="menu-icon" aria-hidden="true">▤</span><span>Painel</span></a>
+        <a href="/favoritos" class="menu-link"><span class="menu-icon" aria-hidden="true">★</span><span>Canais favoritos</span></a>
         <a href="/estatisticas" class="menu-link"><span class="menu-icon" aria-hidden="true">◔</span><span>Estatísticas dos canais</span></a>
         <a href="/configuracoes" class="menu-link"><span class="menu-icon" aria-hidden="true">⚙</span><span>Configurações</span></a>
         <a href="/conta" class="menu-link" id="menu-conta"><span class="menu-icon" aria-hidden="true">♙</span><span>Entrar / Criar conta</span></a>
@@ -6001,6 +6003,8 @@ def _auth_usuario_atual():
             session.pop("clipador_sid", None)
             return None
 
+    if _eh_bloqueado(item["id"]):
+        return None
     return {"id": item["id"], "email": item.get("email", "")}
 
 
@@ -6025,7 +6029,7 @@ h1{font-family:'Bricolage Grotesque',Figtree,system-ui,sans-serif;font-size:1.5r
 function mensagem(txt){$('mensagem').textContent=txt;$('mensagem').classList.add('visivel')}
 function alternar(novo){modo=novo;$('tab-login').classList.toggle('ativo',modo==='login');$('tab-cadastro').classList.toggle('ativo',modo==='cadastro');$('titulo').textContent=modo==='login'?'Entre na sua conta':'Crie sua conta grátis';$('enviar').textContent=modo==='login'?'Entrar':'Criar conta';$('senha').autocomplete=modo==='login'?'current-password':'new-password';$('mensagem').classList.remove('visivel')}
 $('tab-login').addEventListener('click',()=>alternar('login'));$('tab-cadastro').addEventListener('click',()=>alternar('cadastro'));
-$('form-auth').addEventListener('submit',async ev=>{ev.preventDefault();const btn=$('enviar');btn.disabled=true;btn.textContent='Aguarde...';$('mensagem').classList.remove('visivel');try{const r=await fetch(modo==='login'?'/api/auth/login':'/api/auth/signup',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({email:$('email').value.trim(),senha:$('senha').value})});const d=await r.json();if(!r.ok)throw new Error(d.erro||'Não foi possível concluir.');if(modo==='cadastro'){mensagem(d.mensagem||'Conta criada! Confira seu e-mail para confirmar o cadastro. Depois volte aqui e entre.');alternar('login');mensagem(d.mensagem||'Conta criada! Confira seu e-mail para confirmar o cadastro. Depois volte aqui e entre.')}else{mensagem('Login realizado. Abrindo o Clipador...');location.href='/'} }catch(e){mensagem(e.message||'Erro de conexão. Tente novamente.')}finally{btn.disabled=false;btn.textContent=modo==='login'?'Entrar':'Criar conta'}});
+$('form-auth').addEventListener('submit',async ev=>{ev.preventDefault();const btn=$('enviar');btn.disabled=true;btn.textContent='Aguarde...';$('mensagem').classList.remove('visivel');try{const r=await fetch(modo==='login'?'/api/auth/login':'/api/auth/signup',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({email:$('email').value.trim(),senha:$('senha').value})});const d=await r.json();if(!r.ok)throw new Error(d.erro||'Não foi possível concluir.');if(modo==='cadastro'){mensagem(d.mensagem||'Conta criada! Confira seu e-mail para confirmar o cadastro. Depois volte aqui e entre.');alternar('login');mensagem(d.mensagem||'Conta criada! Confira seu e-mail para confirmar o cadastro. Depois volte aqui e entre.')}else{mensagem('Login realizado. Abrindo o Clipador...');const pr=new URLSearchParams(location.search).get('proxima')||'/';location.href=(/^\/[A-Za-z0-9_\/-]*$/.test(pr)&&pr.indexOf('//')!==0)?pr:'/'} }catch(e){mensagem(e.message||'Erro de conexão. Tente novamente.')}finally{btn.disabled=false;btn.textContent=modo==='login'?'Entrar':'Criar conta'}});
 $('sair').addEventListener('click',async()=>{await fetch('/api/auth/logout',{method:'POST'});location.reload()});
 (async()=>{const hash=new URLSearchParams(location.hash.replace(/^#/, ''));const access=hash.get('access_token');if(access){try{const r=await fetch('/api/auth/confirm',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({access_token:access,refresh_token:hash.get('refresh_token')||''})});const d=await r.json();history.replaceState(null,'',location.pathname+location.search);if(!r.ok)throw new Error(d.erro||'Confirmação inválida');$('painel-form').style.display='none';$('painel-logado').style.display='block';$('email-logado').textContent=d.email||'E-mail confirmado';return}catch(e){history.replaceState(null,'',location.pathname+location.search);mensagem(e.message)}}const r=await fetch('/api/auth/me');const d=await r.json();if(d.autenticado){$('painel-form').style.display='none';$('painel-logado').style.display='block';$('email-logado').textContent=d.email||''}})().catch(()=>{});
 })();
@@ -6834,6 +6838,11 @@ def _responder_pagina(modo="inicio"):
 
     if modo == "inicio":
         script_sessao += r'''
+<script nonce="__NONCE__">
+(function(){var cp=new URLSearchParams(location.search).get('clipar');if(!cp)return;var pl=cp.split(':')[0],ca=cp.split(':')[1]||'';if(!/^[A-Za-z0-9._-]{2,40}$/.test(ca))return;
+var u=pl==='tiktok'?'https://www.tiktok.com/@'+ca:'https://kick.com/'+ca;var b=document.getElementById(pl==='tiktok'?'menu-clipar-tiktok':'menu-clipar-kick');if(b)b.click();
+setTimeout(function(){var e=document.getElementById('url');if(!e)return;e.value=u;e.dispatchEvent(new Event('input',{bubbles:true}));if(pl==='tiktok')e.dispatchEvent(new Event('blur'));},200);})();
+</script>
 <script nonce="__NONCE__">
 (async function(){try{const r=await fetch('/api/preferencias',{credentials:'same-origin',cache:'no-store'});if(!r.ok)return;const p=(await r.json()).preferencias||{};
 const set=function(id,v){const e=document.getElementById(id);if(!e||v==null)return;if(e.tagName==='SELECT'&&![].some.call(e.options,function(o){return o.value===String(v);}))return;e.value=v;e.dispatchEvent(new Event('change',{bubbles:true}));};
@@ -7934,7 +7943,7 @@ table{width:100%;border-collapse:collapse;font-size:.86rem}th,td{padding:10px 12
 def _pagina_simples(ativo, titulo, corpo, script="", css=""):
     g.nonce = secrets.token_urlsafe(16)
     links = [("/", "Clipar"), ("/lives", "Lives"), ("/biblioteca", "Biblioteca"), ("/painel", "Painel"),
-             ("/estatisticas", "Canais"), ("/configuracoes", "Configurações")]
+             ("/favoritos", "Favoritos"), ("/estatisticas", "Canais"), ("/configuracoes", "Configurações")]
     menu = "".join('<a href="%s"%s>%s</a>' % (h, ' class="at" aria-current="page"' if h == ativo else "", t) for h, t in links)
     html = ('<!doctype html><html lang="pt-BR"><head><meta charset="utf-8">'
             '<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">'
@@ -8315,6 +8324,385 @@ def api_editar(job_id, n):
 
 
 _canais_carregar()
+
+
+# ============================== CANAIS FAVORITOS ==============================
+ARQ_FAVORITOS = os.path.join(DADOS, "favoritos.json")
+FAVORITOS_MAX = 40
+_FAV_LOCK = threading.Lock()
+_FAV_STATUS = {}
+RE_CANAL_FAV = re.compile(r"^[A-Za-z0-9._-]{2,40}$")
+
+
+def _fav_todos():
+    try:
+        with open(ARQ_FAVORITOS, encoding="utf-8") as f:
+            r = json.load(f)
+        return r if isinstance(r, dict) else {}
+    except (OSError, ValueError):
+        return {}
+
+
+def _fav_normalizar(plataforma, valor):
+    if plataforma not in ("kick", "tiktok"):
+        return ""
+    valor = str(valor or "").strip()
+    m = re.search(r"(?:kick|tiktok)\.com/@?([^/?#\s]+)", valor, re.I)
+    canal = (m.group(1) if m else valor).lstrip("@").lower()
+    if not RE_CANAL_FAV.match(canal) or (plataforma == "kick" and "." in canal):
+        return ""
+    return canal
+
+
+def _fav_status(plat, canal):
+    chave = (plat, canal)
+    c = _FAV_STATUS.get(chave)
+    if c and time.time() - c[0] < 60:
+        return c[1]
+    r = {"status": "incerto", "viewers": None, "titulo": "", "thumb": "", "avatar": ""}
+    try:
+        if plat == "kick":
+            it = _consultar_canal({"canal": canal, "nome": canal})
+            r = {k: it.get(k) or r[k] for k in r}
+            r["viewers"], r["status"] = it.get("viewers"), it.get("status") or "incerto"
+        else:
+            it = _consultar_status_perfil_tiktok({"nome": canal, "usuario": canal})
+            r["status"], r["viewers"] = it.get("status") or "incerto", it.get("viewers")
+    except Exception:
+        log.warning("Status do favorito %s/%s indisponível", plat, canal)
+    if len(_FAV_STATUS) > 2000:
+        _FAV_STATUS.clear()
+    _FAV_STATUS[chave] = (time.time(), r)
+    return r
+
+
+@app.route("/api/favoritos", methods=["GET", "POST"])
+@limitar("favoritos", 40)
+def api_favoritos():
+    usuario = _auth_usuario_atual()
+    if not usuario:
+        return jsonify({"autenticado": False}), 401
+    uid = str(usuario["id"])
+    if request.method == "POST":
+        d = request.get_json(silent=True) if request.is_json else None
+        d = d if isinstance(d, dict) else {}
+        plat = d.get("plataforma")
+        canal = _fav_normalizar(plat, d.get("canal"))
+        if not canal:
+            return jsonify({"erro": "Canal inválido. Use o nome de usuário ou o link do canal."}), 400
+        with _FAV_LOCK:
+            todos = _fav_todos()
+            lista = todos.get(uid) or []
+            if any(f["plataforma"] == plat and f["canal"] == canal for f in lista):
+                return jsonify({"erro": "Esse canal já está nos seus favoritos."}), 409
+            if len(lista) >= FAVORITOS_MAX:
+                return jsonify({"erro": "Limite de %d favoritos atingido." % FAVORITOS_MAX}), 400
+            lista.append({"plataforma": plat, "canal": canal, "criado": int(time.time())})
+            todos[uid] = lista
+            _gravar_json_atomico(ARQ_FAVORITOS, todos)
+        return jsonify({"ok": True})
+    with _FAV_LOCK:
+        lista = list(_fav_todos().get(uid) or [])
+    if lista:
+        with ThreadPoolExecutor(max_workers=min(6, len(lista))) as ex:
+            estados = list(ex.map(lambda f: _fav_status(f["plataforma"], f["canal"]), lista))
+    else:
+        estados = []
+    itens = [dict(f, **e) for f, e in zip(lista, estados)]
+    return jsonify({"autenticado": True, "favoritos": itens, "limite": FAVORITOS_MAX})
+
+
+@app.route("/api/favoritos/<plataforma>/<canal>", methods=["DELETE"])
+@limitar("favoritos", 40)
+def api_favoritos_remover(plataforma, canal):
+    usuario = _auth_usuario_atual()
+    if not usuario:
+        return jsonify({"autenticado": False}), 401
+    uid = str(usuario["id"])
+    with _FAV_LOCK:
+        todos = _fav_todos()
+        lista = todos.get(uid) or []
+        nova = [f for f in lista if not (f["plataforma"] == plataforma and f["canal"] == canal.lower())]
+        todos[uid] = nova
+        _gravar_json_atomico(ARQ_FAVORITOS, todos)
+    return jsonify({"ok": True, "removido": len(lista) - len(nova)})
+
+
+_CSS_FAV = r'''
+.add{display:grid;gap:10px}.seg{display:grid;grid-template-columns:1fr 1fr;gap:8px}.seg button{background:#10131b;border:1px solid var(--borda);color:var(--mut)}.seg button.at{border-color:var(--acc);color:var(--texto);background:#251d45}
+.linha{display:grid;grid-template-columns:1fr auto;gap:8px}.ord{display:flex;justify-content:flex-end;margin-top:10px}.ord select{width:auto;min-width:170px;min-height:40px}
+.favs{display:grid;gap:14px;grid-template-columns:repeat(auto-fill,minmax(min(100%,300px),1fr))}
+.fav{background:var(--surf);border:1px solid var(--borda);border-radius:18px;overflow:hidden}.fav.on{border-color:#4b3a8f}
+.cap{position:relative;aspect-ratio:16/9;background:#0b0d13}.cap img{width:100%;height:100%;object-fit:cover;display:block}.cap p{position:absolute;left:0;right:0;bottom:0;margin:0;padding:22px 12px 10px;background:linear-gradient(transparent,rgba(0,0,0,.85));font-weight:650;font-size:.86rem}
+.id{display:flex;align-items:center;gap:12px;padding:14px}.av{width:46px;height:46px;border-radius:50%;background:#2a2150;display:grid;place-items:center;font-weight:800;overflow:hidden;flex:none}.av img{width:100%;height:100%;object-fit:cover}
+.id b{display:block}.id small{color:var(--mut)}.pill{margin-left:auto;padding:6px 10px;border-radius:999px;font-size:.68rem;font-weight:800;letter-spacing:.05em;background:#2a2d38;color:var(--mut);white-space:nowrap}.pill.on{background:#e0634f;color:#fff}
+.acoes{display:grid;grid-template-columns:repeat(3,1fr);border-top:1px solid var(--borda)}.acoes a,.acoes button{min-height:48px;background:transparent;border:0;border-radius:0;color:var(--texto);text-decoration:none;display:flex;align-items:center;justify-content:center;font:inherit;font-size:.84rem;font-weight:650;cursor:pointer}.acoes>*+*{border-left:1px solid var(--borda)}
+'''
+
+
+@app.route("/favoritos")
+def pagina_favoritos():
+    corpo = '''<h1>Canais favoritos</h1><p class="sub">Monte sua lista de streamers e veja quem está ao vivo.</p>
+<div class="cartao add"><div class="seg"><button type="button" class="at" id="s-kick">Kick</button><button type="button" id="s-tiktok">TikTok</button></div>
+<div class="linha"><input id="canal" placeholder="Nome de usuário ou link do canal" autocomplete="off" autocapitalize="off" maxlength="120"><button type="button" id="add">Adicionar</button></div>
+<p class="msg" id="msg"></p><div class="ord"><select id="ord" aria-label="Ordenar"><option value="live">Ao vivo primeiro</option><option value="nome">Nome (A–Z)</option><option value="plat">Plataforma</option></select></div></div>
+<div class="favs" id="favs"></div><p class="msg" id="vazio"></p>'''
+    script = r'''(function(){const $=i=>document.getElementById(i);let plat='kick',lista=[],logado=false;
+const NOME={kick:'Kick',tiktok:'TikTok'};
+function msg(t,c){const m=$('msg');m.className='msg '+(c||'');m.textContent=t||'';}
+['kick','tiktok'].forEach(function(p){$('s-'+p).addEventListener('click',function(){plat=p;$('s-kick').classList.toggle('at',p==='kick');$('s-tiktok').classList.toggle('at',p==='tiktok');});});
+function desenhar(){const o=$('ord').value,box=$('favs');box.replaceChildren();
+const L=lista.slice().sort(function(a,b){const la=a.status==='online'?0:1,lb=b.status==='online'?0:1;
+if(o==='nome')return a.canal.localeCompare(b.canal);if(o==='plat')return a.plataforma.localeCompare(b.plataforma)||a.canal.localeCompare(b.canal);
+return la-lb||(b.viewers||0)-(a.viewers||0)||a.canal.localeCompare(b.canal);});
+$('vazio').textContent=logado&&!L.length?'Você ainda não tem favoritos. Adicione um canal acima.':'';
+L.forEach(function(f){const on=f.status==='online',c=document.createElement('div');c.className='fav'+(on?' on':'');
+if(on&&f.thumb){const cap=document.createElement('div');cap.className='cap';const im=document.createElement('img');im.src=f.thumb;im.alt='';im.loading='lazy';im.referrerPolicy='no-referrer';cap.appendChild(im);if(f.titulo){const p=document.createElement('p');p.textContent=f.titulo;cap.appendChild(p);}c.appendChild(cap);}
+const id=document.createElement('div');id.className='id';const av=document.createElement('div');av.className='av';
+if(f.avatar){const im=document.createElement('img');im.src=f.avatar;im.alt='';im.referrerPolicy='no-referrer';av.appendChild(im);}else{av.textContent=f.canal.charAt(0).toUpperCase();}
+const tx=document.createElement('div');const b=document.createElement('b');b.textContent=f.canal;const s=document.createElement('small');s.textContent=NOME[f.plataforma]+(on&&f.viewers!=null?' · '+f.viewers+' espectadores':'');tx.append(b,s);
+const pill=document.createElement('span');pill.className='pill'+(on?' on':'');pill.textContent=(on?'EM LIVE':f.status==='offline'?'OFFLINE':'INDISPONÍVEL')+' · '+NOME[f.plataforma].toUpperCase();
+id.append(av,tx,pill);c.appendChild(id);
+const ac=document.createElement('div');ac.className='acoes';
+const a1=document.createElement('a');a1.href='/?clipar='+f.plataforma+':'+encodeURIComponent(f.canal);a1.textContent='✂ Clipar';
+const a2=document.createElement('a');a2.href=f.plataforma==='tiktok'?'https://www.tiktok.com/@'+encodeURIComponent(f.canal):'https://kick.com/'+encodeURIComponent(f.canal);a2.target='_blank';a2.rel='noopener';a2.textContent='↗ Abrir';
+const bt=document.createElement('button');bt.type='button';bt.textContent='🗑 Remover';bt.addEventListener('click',async function(){if(!confirm('Remover '+f.canal+' dos favoritos?'))return;await fetch('/api/favoritos/'+f.plataforma+'/'+encodeURIComponent(f.canal),{method:'DELETE',credentials:'same-origin'});carregar();});
+ac.append(a1,a2,bt);c.appendChild(ac);box.appendChild(c);});}
+async function carregar(){try{const r=await fetch('/api/favoritos',{credentials:'same-origin',cache:'no-store'});
+if(r.status===401){logado=false;$('vazio').textContent='';const a=document.createElement('a');a.className='btn';a.href='/conta?proxima=/favoritos';a.textContent='Entrar para ter seus favoritos';$('vazio').appendChild(a);return;}
+const d=await r.json();logado=true;lista=d.favoritos||[];desenhar();}catch(_){$('vazio').textContent='Não foi possível carregar seus favoritos.';}}
+$('add').addEventListener('click',async function(){const b=$('add');b.disabled=true;msg('');
+try{const r=await fetch('/api/favoritos',{method:'POST',credentials:'same-origin',headers:{'Content-Type':'application/json'},body:JSON.stringify({plataforma:plat,canal:$('canal').value})});
+const j=await r.json();if(!r.ok)throw new Error(j.erro||(r.status===401?'Entre na conta para adicionar favoritos.':'Falha ao adicionar.'));
+$('canal').value='';msg('Canal adicionado ✓','ok');carregar();}catch(e){msg(e.message,'erro');}finally{b.disabled=false;}});
+$('canal').addEventListener('keydown',function(e){if(e.key==='Enter')$('add').click();});$('ord').addEventListener('change',desenhar);
+carregar();setInterval(function(){if(!document.hidden&&logado)carregar();},60000);})();'''
+    return _pagina_simples("/favoritos", "Canais favoritos", corpo, script, _CSS_FAV)
+
+
+# ============================== PAINEL ADMINISTRATIVO ==============================
+ARQ_BLOQUEADOS = os.path.join(DADOS, "bloqueados.json")
+_BLOQ_CACHE = {"mtime": None, "ids": frozenset()}
+_ERROS_RECENTES = collections.deque(maxlen=300)
+_ERROS_LOCK = threading.Lock()
+_ADMIN_USUARIOS_CACHE = {"ate": 0, "lista": None}
+RE_UUID = re.compile(r"^[0-9a-fA-F-]{20,40}$")
+
+
+class _ErroHandler(logging.Handler):
+    def emit(self, record):
+        try:
+            txt = record.getMessage()
+            if record.exc_info and record.exc_info[0]:
+                txt += " | " + record.exc_info[0].__name__ + ": " + str(record.exc_info[1])
+            with _ERROS_LOCK:
+                _ERROS_RECENTES.append({"ts": int(record.created), "nivel": record.levelname,
+                                        "msg": txt[:400], "onde": "%s:%d" % (record.funcName, record.lineno)})
+        except Exception:
+            pass
+
+
+_h_erros = _ErroHandler(level=logging.WARNING)
+log.addHandler(_h_erros)
+
+
+def _eh_bloqueado(uid):
+    try:
+        mt = os.path.getmtime(ARQ_BLOQUEADOS)
+    except OSError:
+        return False
+    if _BLOQ_CACHE["mtime"] != mt:
+        try:
+            with open(ARQ_BLOQUEADOS, encoding="utf-8") as f:
+                ids = frozenset(str(x) for x in json.load(f))
+        except (OSError, ValueError, TypeError):
+            ids = frozenset()
+        _BLOQ_CACHE.update(mtime=mt, ids=ids)
+    return str(uid) in _BLOQ_CACHE["ids"]
+
+
+def _supabase_admin_usuarios():
+    if not (SUPABASE_URL and SUPABASE_SERVICE_ROLE_KEY):
+        return None
+    agora = time.time()
+    if _ADMIN_USUARIOS_CACHE["lista"] is not None and agora < _ADMIN_USUARIOS_CACHE["ate"]:
+        return _ADMIN_USUARIOS_CACHE["lista"]
+    req = Request(SUPABASE_URL + "/auth/v1/admin/users?page=1&per_page=200", headers={
+        "apikey": SUPABASE_SERVICE_ROLE_KEY, "Authorization": "Bearer " + SUPABASE_SERVICE_ROLE_KEY})
+    try:
+        with urlopen(req, timeout=20) as r:
+            d = json.loads(r.read(3_000_000).decode("utf-8"))
+        lista = d.get("users") if isinstance(d, dict) else d
+        lista = lista if isinstance(lista, list) else []
+    except Exception:
+        log.warning("Não foi possível listar os usuários no Supabase")
+        return None
+    _ADMIN_USUARIOS_CACHE.update(ate=agora + 30, lista=lista)
+    return lista
+
+
+def _historico_por_usuario():
+    por = {}
+    try:
+        with _HIST_LOCK:
+            with open(ARQ_HISTORICO, encoding="utf-8") as f:
+                linhas = f.readlines()
+    except OSError:
+        return por
+    for linha in linhas:
+        try:
+            r = json.loads(linha)
+        except ValueError:
+            continue
+        uid = str(r.get("user_id") or "")
+        if not uid:
+            continue
+        x = por.setdefault(uid, {"jobs": 0, "clipes": 0, "falhas": 0, "ultimo_job": 0})
+        x["jobs"] += 1
+        x["clipes"] += int(r.get("clipes") or 0)
+        x["falhas"] += 1 if r.get("resultado") == "erro" else 0
+        x["ultimo_job"] = max(x["ultimo_job"], int(r.get("inicio") or 0))
+    return por
+
+
+def _admin_ou_resposta():
+    return _exigir_admin()
+
+
+@app.route("/api/admin/usuarios")
+def api_admin_usuarios():
+    bloqueio = _admin_ou_resposta()
+    if bloqueio:
+        return bloqueio
+    lista = _supabase_admin_usuarios()
+    if lista is None:
+        return jsonify({"configurado": bool(SUPABASE_URL and SUPABASE_SERVICE_ROLE_KEY), "usuarios": []})
+    uso = _historico_por_usuario()
+    favs = _fav_todos()
+    saida = []
+    for u in lista:
+        uid = str(u.get("id") or "")
+        x = uso.get(uid, {})
+        saida.append({"id": uid, "email": u.get("email") or "", "criado": u.get("created_at") or "",
+                      "ultimo_login": u.get("last_sign_in_at") or "", "confirmado": bool(u.get("email_confirmed_at") or u.get("confirmed_at")),
+                      "bloqueado": _eh_bloqueado(uid), "jobs": x.get("jobs", 0), "clipes": x.get("clipes", 0),
+                      "falhas": x.get("falhas", 0), "ultimo_job": x.get("ultimo_job", 0), "favoritos": len(favs.get(uid) or [])})
+    saida.sort(key=lambda u: u["criado"], reverse=True)
+    return jsonify({"configurado": True, "usuarios": saida})
+
+
+@app.route("/api/admin/usuarios/<uid>/bloqueio", methods=["POST"])
+def api_admin_bloqueio(uid):
+    bloqueio = _admin_ou_resposta()
+    if bloqueio:
+        return bloqueio
+    d = request.get_json(silent=True) if request.is_json else None
+    if not RE_UUID.match(uid) or not isinstance(d, dict) or not isinstance(d.get("bloqueado"), bool):
+        return jsonify({"erro": "Pedido inválido."}), 400
+    with _PREFS_LOCK:
+        try:
+            with open(ARQ_BLOQUEADOS, encoding="utf-8") as f:
+                ids = {str(x) for x in json.load(f)}
+        except (OSError, ValueError, TypeError):
+            ids = set()
+        (ids.add if d["bloqueado"] else ids.discard)(uid)
+        _gravar_json_atomico(ARQ_BLOQUEADOS, sorted(ids))
+    _BLOQ_CACHE["mtime"] = None
+    log.warning("Admin %s o usuário %s", "bloqueou" if d["bloqueado"] else "desbloqueou", uid[:8])
+    return jsonify({"ok": True, "bloqueado": d["bloqueado"]})
+
+
+@app.route("/api/admin/processamento")
+def api_admin_processamento():
+    bloqueio = _admin_ou_resposta()
+    if bloqueio:
+        return bloqueio
+    agora = time.time()
+    emails = {str(u.get("id")): u.get("email") or "" for u in (_ADMIN_USUARIOS_CACHE["lista"] or [])}
+    jobs, contagem = [], {}
+    with JOBS_LOCK:
+        for k, j in JOBS.items():
+            est = j.get("estado") or "?"
+            contagem[est] = contagem.get(est, 0) + 1
+            jobs.append({"job": k[:8], "estado": est, "ativo": bool(job_ativo(j)), "modo": j.get("modo_exec") or j.get("modo") or "",
+                         "plataforma": j.get("plataforma") or "", "canal": j.get("canal") or "",
+                         "usuario": emails.get(str(j.get("user_id")), "visitante" if not j.get("user_id") else str(j.get("user_id"))[:8]),
+                         "clipes": int(j.get("clipes") or 0), "msg": str(j.get("msg") or "")[:90],
+                         "idade_s": int(max(0, agora - float(j.get("atualizado") or agora)))})
+    jobs.sort(key=lambda x: (not x["ativo"], x["idade_s"]))
+    try:
+        disco = _bytes_em_uso() // (1024 * 1024)
+    except Exception:
+        disco = None
+    return jsonify({"jobs": jobs[:80], "contagem": contagem, "ativos": sum(1 for x in jobs if x["ativo"]),
+                    "disco_mb": disco, "disco_max_mb": MAX_DISCO_MB})
+
+
+@app.route("/api/admin/erros")
+def api_admin_erros():
+    bloqueio = _admin_ou_resposta()
+    if bloqueio:
+        return bloqueio
+    with _ERROS_LOCK:
+        itens = list(_ERROS_RECENTES)
+    dia = time.time() - 86400
+    return jsonify({"erros": list(reversed(itens))[:150], "erros_24h": sum(1 for e in itens if e["nivel"] != "WARNING" and e["ts"] >= dia),
+                    "avisos_24h": sum(1 for e in itens if e["nivel"] == "WARNING" and e["ts"] >= dia)})
+
+
+_CSS_ADMIN = r'''
+.abas{display:flex;gap:8px;flex-wrap:wrap;margin:6px 0 14px}.abas button{min-height:42px;background:#10131b;border:1px solid var(--borda);color:var(--mut);padding:0 16px}.abas button.at{background:#1d3d2c;border-color:#58e879;color:#58e879}
+.res{display:grid;gap:12px;grid-template-columns:repeat(auto-fit,minmax(min(100%,200px),1fr));margin-bottom:14px}
+.barra{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:12px}.barra input{flex:1;min-width:180px}.barra select{width:auto}
+.us{display:grid;gap:14px;grid-template-columns:repeat(auto-fill,minmax(min(100%,300px),1fr))}.u{background:var(--surf);border:1px solid var(--borda);border-radius:16px;padding:16px;text-align:center}
+.u .av{width:56px;height:56px;border-radius:50%;background:#1d3d2c;color:#58e879;display:grid;place-items:center;font-weight:800;font-size:1.3rem;margin:0 auto 8px}.u b{display:block;overflow-wrap:anywhere}.u small{color:var(--mut);display:block}
+.st{display:inline-block;margin:8px 0;padding:4px 10px;border-radius:8px;font-size:.72rem;font-weight:700;background:#1d3d2c;color:#58e879}.st.b{background:#46211c;color:#f0b4a8}.st.p{background:#3a2f12;color:#e5ad4d}
+.mt{display:grid;grid-template-columns:repeat(3,1fr);gap:6px;margin:10px 0;font-size:.74rem;color:var(--mut)}.mt b{display:block;color:var(--texto);font-size:1rem}
+.u button{width:100%}.u button.b{background:#46211c}.tag{padding:3px 8px;border-radius:6px;font-size:.7rem;font-weight:700;background:#232838}.tag.e{background:#46211c;color:#f0b4a8}.tag.w{background:#3a2f12;color:#e5ad4d}
+td.m{white-space:normal;min-width:260px;color:var(--mut)}
+'''
+
+
+@app.route("/admin/painel")
+def pagina_admin_painel():
+    bloqueio = _admin_ou_resposta()
+    if bloqueio:
+        return bloqueio
+    corpo = '''<h1>Painel administrativo</h1><p class="sub">Usuários, processamento e erros do sistema. <span id="atu">Atualizando...</span></p>
+<div class="res"><div class="cartao"><span class="t">USUÁRIOS</span><strong class="n" id="r-us">—</strong></div><div class="cartao"><span class="t">BLOQUEADOS</span><strong class="n" id="r-bl">—</strong></div><div class="cartao"><span class="t">PROCESSANDO AGORA</span><strong class="n" id="r-pr">—</strong></div><div class="cartao"><span class="t">ERROS (24 H)</span><strong class="n" id="r-er">—</strong></div></div>
+<div class="abas"><button type="button" class="at" data-a="us">Usuários</button><button type="button" data-a="pr">Processamento</button><button type="button" data-a="er">Erros</button></div>
+<section id="a-us"><div class="barra"><input id="busca" placeholder="Buscar por e-mail..." autocomplete="off"><select id="filtro"><option value="">Todos</option><option value="bloq">Bloqueados</option><option value="sem">Sem confirmação</option><option value="ativos">Com clipagens</option></select></div><div class="us" id="us"></div><p class="msg" id="us-msg"></p></section>
+<section id="a-pr" hidden><p class="msg" id="disco"></p><div class="cartao rolar"><table><thead><tr><th>Job</th><th>Estado</th><th>Tipo</th><th>Canal</th><th>Usuário</th><th>Clipes</th><th>Mensagem</th><th>Há</th></tr></thead><tbody id="pr"></tbody></table></div></section>
+<section id="a-er" hidden><div class="barra"><select id="nivel"><option value="">Erros e avisos</option><option value="erro">Só erros</option><option value="aviso">Só avisos</option></select></div><div class="cartao rolar"><table><thead><tr><th>Quando</th><th>Nível</th><th>Onde</th><th>Mensagem</th></tr></thead><tbody id="er"></tbody></table></div><p class="msg" id="er-msg"></p></section>'''
+    script = r'''(function(){const $=i=>document.getElementById(i);let usuarios=[],erros=[],aba='us';
+const get=async u=>{const r=await fetch(u,{credentials:'same-origin',cache:'no-store'});if(!r.ok)throw new Error(r.status);return r.json();};
+const D=s=>s?new Date(s).toLocaleDateString('pt-BR'):'—';const DH=t=>t?new Date(t*1000).toLocaleString('pt-BR',{day:'2-digit',month:'2-digit',hour:'2-digit',minute:'2-digit',second:'2-digit'}):'—';
+const idade=s=>s<90?s+' s':s<5400?Math.round(s/60)+' min':Math.round(s/3600)+' h';
+function td(tr,t,c){const x=document.createElement('td');x.textContent=t;if(c)x.className=c;tr.appendChild(x);return x;}
+document.querySelectorAll('.abas button').forEach(function(b){b.addEventListener('click',function(){aba=b.dataset.a;document.querySelectorAll('.abas button').forEach(function(x){x.classList.toggle('at',x===b);});['us','pr','er'].forEach(function(a){$('a-'+a).hidden=a!==aba;});});});
+function cartoes(){const box=$('us');box.replaceChildren();const q=$('busca').value.trim().toLowerCase(),f=$('filtro').value;
+const L=usuarios.filter(function(u){return(!q||u.email.toLowerCase().includes(q))&&(!f||(f==='bloq'&&u.bloqueado)||(f==='sem'&&!u.confirmado)||(f==='ativos'&&u.jobs>0));});
+L.forEach(function(u){const c=document.createElement('div');c.className='u';const av=document.createElement('div');av.className='av';av.textContent=(u.email||'?').charAt(0).toUpperCase();
+const b=document.createElement('b');b.textContent=u.email||u.id;const s1=document.createElement('small');s1.textContent='Cadastro: '+D(u.criado);const s2=document.createElement('small');s2.textContent='Último acesso: '+D(u.ultimo_login);
+const st=document.createElement('span');st.className='st'+(u.bloqueado?' b':!u.confirmado?' p':'');st.textContent=u.bloqueado?'Bloqueado':!u.confirmado?'Sem confirmação':'Ativo';
+const mt=document.createElement('div');mt.className='mt';[['Clipagens',u.jobs],['Clipes',u.clipes],['Favoritos',u.favoritos]].forEach(function(p){const d=document.createElement('div');const n=document.createElement('b');n.textContent=p[1];d.append(n,p[0]);mt.appendChild(d);});
+const bt=document.createElement('button');bt.type='button';bt.className=u.bloqueado?'sec':'b';bt.textContent=u.bloqueado?'Desbloquear':'Bloquear';
+bt.addEventListener('click',async function(){if(!u.bloqueado&&!confirm('Bloquear '+u.email+'? A pessoa perde o acesso à conta.'))return;bt.disabled=true;
+try{const r=await fetch('/api/admin/usuarios/'+encodeURIComponent(u.id)+'/bloqueio',{method:'POST',credentials:'same-origin',headers:{'Content-Type':'application/json'},body:JSON.stringify({bloqueado:!u.bloqueado})});if(!r.ok)throw 0;await carregarUsuarios();}catch(_){alert('Não foi possível alterar o bloqueio.');bt.disabled=false;}});
+c.append(av,b,s1,s2,st,mt,bt);box.appendChild(c);});
+$('us-msg').textContent=L.length?'':'Nenhum usuário encontrado.';}
+async function carregarUsuarios(){try{const d=await get('/api/admin/usuarios');if(!d.configurado){$('us-msg').textContent='Configure SUPABASE_URL e SUPABASE_SERVICE_ROLE_KEY para listar os usuários.';return;}
+usuarios=d.usuarios;$('r-us').textContent=usuarios.length;$('r-bl').textContent=usuarios.filter(function(u){return u.bloqueado;}).length;cartoes();}catch(_){$('us-msg').textContent='Não foi possível carregar os usuários.';}}
+async function carregarProc(){try{const d=await get('/api/admin/processamento');$('r-pr').textContent=d.ativos;
+$('disco').textContent=d.disco_mb==null?'':'Disco dos clipes: '+d.disco_mb+' MB'+(d.disco_max_mb?' de '+d.disco_max_mb+' MB':'')+' · Jobs na memória: '+Object.entries(d.contagem).map(function(e){return e[0]+' '+e[1];}).join(', ');
+const tb=$('pr');tb.replaceChildren();d.jobs.forEach(function(j){const tr=document.createElement('tr');td(tr,j.job);td(tr,j.estado+(j.ativo?' ●':''));td(tr,j.modo||'—');td(tr,(j.plataforma?j.plataforma+' · ':'')+(j.canal||'—'));td(tr,j.usuario);td(tr,String(j.clipes));td(tr,j.msg||'—','m');td(tr,idade(j.idade_s));tb.appendChild(tr);});}catch(_){}}
+function desenharErros(){const tb=$('er');tb.replaceChildren();const n=$('nivel').value;const L=erros.filter(function(e){return!n||(n==='aviso')===(e.nivel==='WARNING');});
+L.forEach(function(e){const tr=document.createElement('tr');td(tr,DH(e.ts));const t=td(tr,'');const sp=document.createElement('span');sp.className='tag '+(e.nivel==='WARNING'?'w':'e');sp.textContent=e.nivel==='WARNING'?'AVISO':'ERRO';t.appendChild(sp);td(tr,e.onde);td(tr,e.msg,'m');tb.appendChild(tr);});$('er-msg').textContent=L.length?'':'Nenhum registro desde que o servidor iniciou.';}
+$('nivel').addEventListener('change',desenharErros);$('busca').addEventListener('input',cartoes);$('filtro').addEventListener('change',cartoes);
+async function carregarErros(){try{const d=await get('/api/admin/erros');erros=d.erros;$('r-er').textContent=d.erros_24h;desenharErros();}catch(_){}}
+async function ciclo(){await Promise.all([carregarProc(),carregarErros()]);$('atu').textContent='Atualizado às '+new Date().toLocaleTimeString('pt-BR');}
+carregarUsuarios();ciclo();setInterval(function(){if(!document.hidden)ciclo();},6000);setInterval(function(){if(!document.hidden)carregarUsuarios();},60000);})();'''
+    return _pagina_simples("", "Painel administrativo", corpo, script, _CSS_ADMIN)
 
 
 @app.route("/status/<job_id>")
