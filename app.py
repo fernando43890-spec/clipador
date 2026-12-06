@@ -2117,6 +2117,33 @@ HTML = r"""
     .brand-copy strong { font-size: .95rem; }
     .menu-site { width: min(84vw, 310px); }
   }
+
+  /* Ajuste de rolagem: mantém a navegação inteira visível no topo em celulares.
+     O cabeçalho continua no fluxo da página, evitando cobrir o primeiro conteúdo. */
+  @media (max-width: 899px) {
+    html {
+      scroll-padding-top: 12px;
+    }
+    .topbar {
+      position: -webkit-sticky !important;
+      position: sticky !important;
+      top: 0 !important;
+      z-index: 3000 !important;
+      width: 100%;
+      background-color: var(--bg);
+      isolation: isolate;
+    }
+    .topbar-inner {
+      z-index: 3001;
+    }
+    .menu-site {
+      z-index: 3003 !important;
+    }
+    body.menu-aberto::after {
+      z-index: 3002 !important;
+    }
+  }
+
 </style>
 </head>
 <body class="modo-kick">
