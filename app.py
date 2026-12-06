@@ -6655,7 +6655,7 @@ def _responder_pagina(modo="inicio"):
   .painel-filtros { display:flex; gap:8px; }
   .painel-filtros select { min-height:40px; font-size:.84rem; }
   .painel-tabela-wrap { overflow-x:auto; border:1px solid var(--borda); border-radius:16px; background:var(--surface); }
-  .painel-tabela { width:100%; border-collapse:collapse; font-size:.84rem; min-width:640px; }
+  .painel-tabela { width:100%; border-collapse:collapse; font-size:.84rem; min-width:720px; }
   .painel-tabela th, .painel-tabela td { padding:12px 14px; text-align:left; white-space:nowrap; }
   .painel-tabela th { color:var(--mutado); font-weight:600; font-size:.74rem; border-bottom:1px solid var(--borda); }
   .painel-tabela td { color:var(--texto); border-bottom:1px solid var(--borda); }
@@ -6682,7 +6682,7 @@ def _responder_pagina(modo="inicio"):
         </div>
       </div>
       <div class="painel-tabela-wrap">
-        <table class="painel-tabela"><thead><tr><th>Data</th><th>Plataforma</th><th>Canal</th><th>Tipo</th><th>Duração</th><th>Clipes</th><th>Resultado</th></tr></thead><tbody id="p-linhas"></tbody></table>
+        <table class="painel-tabela"><thead><tr><th>Data</th><th>Plataforma</th><th>Canal</th><th>Tipo</th><th>Duração</th><th>Clipes</th><th>No Drive</th><th>Resultado</th></tr></thead><tbody id="p-linhas"></tbody></table>
         <p id="p-vazio" hidden>Nenhuma clipagem no histórico ainda.</p>
       </div>
     </section>
@@ -6702,7 +6702,7 @@ def _responder_pagina(modo="inicio"):
       const cel=(t,c)=>{const td=document.createElement('td');td.textContent=t;if(c)td.className=c;tr.appendChild(td);};
       cel(new Date((h.inicio||0)*1000).toLocaleString('pt-BR',{day:'2-digit',month:'2-digit',hour:'2-digit',minute:'2-digit'}));
       cel(h.plataforma==='tiktok'?'TikTok':h.plataforma==='kick'?'Kick':'—');
-      cel(h.canal?'@'+h.canal:'—');cel(TIPOS[h.modo]||'—');cel(dur(h.duracao_s));cel(String(h.clipes||0));
+      cel(h.canal?'@'+h.canal:'—');cel(TIPOS[h.modo]||'—');cel(dur(h.duracao_s));cel(String(h.clipes||0));cel((h.drive||0)+' de '+(h.clipes||0));
       cel(h.resultado==='ok'&&!h.clipes?'Sem clipes':(RES[h.resultado]||'—'),'res-'+h.resultado);
       tb.appendChild(tr);});
   }
