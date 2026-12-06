@@ -8134,46 +8134,131 @@ def api_armazenamento():
 
 
 # ---------- editor de clipes (corte, enquadramento vertical e presets de publicação) ----------
+_CSS_EDITOR = r'''
+main{max-width:1180px}
+.ed-topo{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:14px}.ed-topo h1{margin:0;font-size:1.25rem}
+.ed{display:grid;gap:14px;grid-template-columns:minmax(0,1fr)}
+@media(min-width:900px){.ed{grid-template-columns:minmax(0,1fr) 320px}.ed .tl{grid-column:1/-1}.ed .lado{grid-row:1;grid-column:2}}
+.palco{background:#0a0c12;border:1px solid var(--borda);border-radius:18px;padding:14px;display:flex;flex-direction:column;align-items:center;gap:12px}
+.quadro{--ar:1.7778;--px:50%;position:relative;width:min(100%,calc(58vh * var(--ar)));aspect-ratio:var(--ar);overflow:hidden;border-radius:12px;background:#000}
+.quadro video{position:absolute;inset:0;width:100%;height:100%;background:#000;object-fit:contain}
+.quadro.centro #v{object-fit:cover;object-position:var(--px) 50%}
+#vbg{display:none;filter:blur(16px);transform:scale(1.25);object-fit:cover;opacity:.9}.quadro.blur #vbg{display:block}.quadro.blur #v{background:transparent}
+.ctl{display:flex;align-items:center;gap:10px;width:100%;max-width:760px;background:#161a24;border-radius:999px;padding:6px 12px}
+.ctl button{min-height:40px;min-width:40px;padding:0 14px;border-radius:999px}.ctl .rel{font-variant-numeric:tabular-nums;color:var(--mut);font-size:.86rem}.ctl label{display:flex;gap:6px;align-items:center;margin:0 0 0 auto;font-size:.8rem}.ctl input{width:auto;min-height:0}
+.lado .cartao{margin:0 0 12px}.lado h3{margin:0 0 8px;font-size:.78rem;letter-spacing:.06em;color:var(--mut)}
+.opcs{display:grid;gap:8px;grid-template-columns:1fr 1fr 1fr}.opc{position:relative;margin:0}.opc input{position:absolute;opacity:0;inset:0;min-height:0;width:100%;height:100%;cursor:pointer}
+.opc span{display:block;padding:12px 6px;border:1px solid var(--borda);border-radius:12px;text-align:center;font-weight:650;font-size:.78rem;color:var(--texto)}
+.opc input:checked+span{border-color:var(--acc);background:#251d45}
+.vol{display:flex;align-items:center;gap:10px}.vol b{min-width:48px;text-align:right}
+.tl{padding:14px}.ruler{position:relative;height:20px;color:var(--mut);font-size:.72rem}.ruler span{position:absolute;transform:translateX(-50%);top:0}.ruler span:first-child{transform:none}.ruler span:last-child{transform:translateX(-100%)}
+.trilha{position:relative;height:68px;border-radius:12px;background:#0f121a;touch-action:none;user-select:none;cursor:pointer;margin:4px 8px 0}
+.faixa{position:absolute;inset:0;border-radius:12px;background-size:100% 100%;background-color:#1a1f2b;opacity:.9}
+.sombra{position:absolute;top:0;bottom:0;background:rgba(8,10,16,.72);pointer-events:none}#se{left:0;border-radius:12px 0 0 12px}#sd{right:0;border-radius:0 12px 12px 0}
+.sel{position:absolute;top:0;bottom:0;border-top:3px solid var(--acc);border-bottom:3px solid var(--acc);pointer-events:none}
+.al{position:absolute;top:-4px;bottom:-4px;width:18px;margin-left:-9px;background:var(--acc);border-radius:7px;cursor:ew-resize;display:flex;align-items:center;justify-content:center;z-index:3}.al::after{content:"";width:3px;height:22px;border-radius:2px;background:#fff;opacity:.85}
+.cab{position:absolute;top:-8px;bottom:-8px;width:2px;margin-left:-1px;background:#fff;pointer-events:none;z-index:2}.cab::before{content:"";position:absolute;top:0;left:-5px;border:6px solid transparent;border-top-color:#fff;border-bottom:0}
+.info{display:flex;gap:18px;flex-wrap:wrap;margin:16px 0 8px;color:var(--mut);font-size:.86rem}.info b{color:var(--texto)}
+.chips{display:flex;gap:8px;flex-wrap:wrap}.chips button{min-height:42px;padding:0 14px}
+#res{margin-top:14px}#res video{max-height:70vh}
+'''
+
+
+@app.route("/faixa/<job_id>/<int:n>")
+@limitar("faixa", 30)
+def faixa_clipe(job_id, n):
+    """Tira de quadros do clipe (uma imagem só) para a linha do tempo do editor."""
+    arq = _arquivo_do_clipe(job_id, n) if RE_JOB_ID.match(job_id) else ""
+    if not arq:
+        return "Não encontrado", 404
+    k = max(4, min(16, request.args.get("q", 10, type=int) or 10))
+    saida = os.path.join(os.path.dirname(arq), "faixa_%03d_%d.jpg" % (n - 1, k))
+    if not os.path.isfile(saida):
+        tmp = "%s.%s.tmp.jpg" % (saida, secrets.token_hex(4))
+        try:
+            with _VAGAS_MINIATURA:
+                p = subprocess.run(["ffprobe", "-v", "error", "-show_entries", "format=duration", "-of", "csv=p=0", arq],
+                                   capture_output=True, timeout=15)
+                dur = max(1.0, float(p.stdout.decode().strip() or 1))
+                cmd = ["ffmpeg", "-nostdin", "-y", "-loglevel", "error", "-i", arq, "-vf",
+                       "fps=%.5f,scale=96:64:force_original_aspect_ratio=increase,crop=96:64,tile=%dx1" % (k / dur, k),
+                       "-frames:v", "1", "-q:v", "5", tmp]
+                r = subprocess.run(cmd, capture_output=True, timeout=40)
+            if r.returncode != 0 or not os.path.isfile(tmp):
+                raise RuntimeError("ffmpeg falhou")
+            os.replace(tmp, saida)
+        except Exception:
+            _remover_arquivo(tmp)
+            return "Sem faixa", 404
+    return send_file(saida, mimetype="image/jpeg", conditional=True)
+
+
 @app.route("/editar/<job_id>/<int:n>")
 def pagina_editar(job_id, n):
     if not RE_JOB_ID.match(job_id) or not _arquivo_do_clipe(job_id, n):
         return "Clipe não encontrado (os arquivos expiram depois de %d minutos)." % (VALIDADE_S // 60), 404
-    corpo = '''<h1>Editor do clipe __N__</h1><p class="sub">Ajuste início, fim e enquadramento. O original não é alterado.</p>
-<div class="cartao"><video id="v" controls playsinline preload="metadata" src="/ver/__JOB__/__N__"></video>
-<div class="grade"><div><label for="ini">Início: <b id="ti">0:00</b></label><input id="ini" type="range" min="0" max="60" step="0.1" value="0"></div>
-<div><label for="fim">Fim: <b id="tf">0:00</b></label><input id="fim" type="range" min="0" max="60" step="0.1" value="60"></div></div>
-<div class="grade"><button type="button" class="sec" id="b-ini">Início = agora</button><button type="button" class="sec" id="b-fim">Fim = agora</button><button type="button" class="sec" id="b-prev">Ver trecho</button></div></div>
-<div class="cartao"><label for="dest">Preparar para</label><select id="dest"><option value="">Download comum</option><option value="tiktok">TikTok</option><option value="shorts">YouTube Shorts</option><option value="reels">Instagram Reels</option></select>
-<label for="enq">Enquadramento</label><select id="enq"><option value="original">Original (sem recorte)</option><option value="centro">Vertical 9:16 (recorte)</option><option value="blur">Vertical 9:16 (fundo desfocado)</option></select>
-<label for="pos">Posição do recorte (esquerda ↔ direita)</label><input id="pos" type="range" min="0" max="100" value="50"></div>
-<div class="cartao" id="pub" hidden><label for="leg">Legenda sugerida</label><textarea id="leg" rows="3"></textarea>
-<div class="grade"><button type="button" class="sec" id="copiar">Copiar legenda</button><a class="btn sec" id="abrir" target="_blank" rel="noopener">Abrir site para postar</a></div>
-<p class="msg">Envie o vídeo baixado pelo app ou site da plataforma. Clipes de até 60 s servem em todas.</p></div>
-<button type="button" id="gerar">Gerar e baixar</button><p class="msg" id="msg"></p>'''.replace("__JOB__", job_id).replace("__N__", str(n))
-    script = r'''(function(){const $=i=>document.getElementById(i),v=$('v'),ini=$('ini'),fim=$('fim');
+    corpo = '''<div class="ed-topo"><h1>Editor · Clipe __N__</h1><button type="button" id="exportar">Exportar</button></div>
+<div class="ed">
+<div class="palco"><div class="quadro" id="quadro"><video id="vbg" muted playsinline preload="metadata" src="/ver/__JOB__/__N__"></video><video id="v" playsinline preload="metadata" src="/ver/__JOB__/__N__"></video></div>
+<div class="ctl"><button type="button" id="play" aria-label="Reproduzir ou pausar">▶</button><span class="rel" id="rel">0:00.0 / 0:00.0</span><label><input type="checkbox" id="loop"> Repetir trecho</label></div></div>
+<div class="lado">
+<div class="cartao"><h3>ENQUADRAMENTO</h3><div class="opcs"><label class="opc"><input type="radio" name="enq" value="original" checked><span>Original</span></label><label class="opc"><input type="radio" name="enq" value="centro"><span>Vertical recorte</span></label><label class="opc"><input type="radio" name="enq" value="blur"><span>Vertical desfocado</span></label></div>
+<div id="pos-box" hidden><label for="pos">Posição do recorte</label><input id="pos" type="range" min="0" max="100" value="50"></div></div>
+<div class="cartao"><h3>ÁUDIO</h3><div class="vol"><input id="vol" type="range" min="0" max="200" value="100" aria-label="Volume"><b id="vol-t">100%</b></div></div>
+<div class="cartao"><h3>PUBLICAR EM</h3><select id="dest" aria-label="Destino"><option value="">Só baixar</option><option value="tiktok">TikTok</option><option value="shorts">YouTube Shorts</option><option value="reels">Instagram Reels</option></select>
+<div id="pub" hidden><label for="leg">Legenda sugerida</label><textarea id="leg" rows="3"></textarea><div class="grade"><button type="button" class="sec" id="copiar">Copiar legenda</button><a class="btn sec" id="abrir" target="_blank" rel="noopener">Abrir site</a></div><p class="msg">Baixe o vídeo e envie pelo app ou site da plataforma. Até 60 s serve em todas.</p></div></div>
+</div>
+<div class="cartao tl"><div class="ruler" id="ruler"></div>
+<div class="trilha" id="trilha"><div class="faixa" id="faixa"></div><div class="sombra" id="se"></div><div class="sombra" id="sd"></div><div class="sel" id="sel"></div><div class="al" id="hi" role="slider" aria-label="Início do corte"></div><div class="al" id="hf" role="slider" aria-label="Fim do corte"></div><div class="cab" id="cab"></div></div>
+<div class="info"><span>Início <b id="ti">0:00.0</b></span><span>Fim <b id="tf">0:00.0</b></span><span>Duração <b id="td">0:00.0</b></span></div>
+<div class="chips"><button type="button" class="sec" data-d="15">15 s</button><button type="button" class="sec" data-d="30">30 s</button><button type="button" class="sec" data-d="45">45 s</button><button type="button" class="sec" data-d="60">60 s</button><button type="button" class="sec" id="b-ini">Início = agora</button><button type="button" class="sec" id="b-fim">Fim = agora</button></div></div>
+</div>
+<div class="cartao" id="res" hidden><h3>PRÉVIA DO RESULTADO</h3><video id="res-v" controls playsinline></video><div class="grade"><a class="btn" id="salvar">Salvar vídeo</a><button type="button" class="sec" id="descartar">Descartar</button></div></div>
+<p class="msg" id="msg"></p>'''.replace("__JOB__", job_id).replace("__N__", str(n))
+    script = r'''(function(){const $=i=>document.getElementById(i),v=$('v'),vbg=$('vbg'),q=$('quadro'),tr=$('trilha');
+const MAX=180;let D=0,S=0,E=0,arr=null,urlRes='';
 const T=s=>{s=Math.max(0,+s||0);return Math.floor(s/60)+':'+String(Math.floor(s%60)).padStart(2,'0')+'.'+Math.floor((s%1)*10);};
-function rot(){$('ti').textContent=T(ini.value);$('tf').textContent=T(fim.value);}
-v.addEventListener('loadedmetadata',function(){const d=Math.floor(v.duration*10)/10||60;ini.max=fim.max=d;ini.value=0;fim.value=d;rot();});
-ini.addEventListener('input',function(){if(+ini.value>+fim.value-1)ini.value=Math.max(0,fim.value-1);v.currentTime=+ini.value;rot();});
-fim.addEventListener('input',function(){if(+fim.value<+ini.value+1)fim.value=Math.min(fim.max,+ini.value+1);v.currentTime=Math.max(0,fim.value-1);rot();});
-$('b-ini').addEventListener('click',function(){ini.value=Math.min(v.currentTime,fim.value-1);rot();});
-$('b-fim').addEventListener('click',function(){fim.value=Math.max(v.currentTime,+ini.value+1);rot();});
-$('b-prev').addEventListener('click',function(){v.currentTime=+ini.value;v.play();});
-v.addEventListener('timeupdate',function(){if(!v.paused&&v.currentTime>=+fim.value)v.pause();});
+const pct=t=>(D?100*t/D:0)+'%';const modo=()=>document.querySelector('input[name=enq]:checked').value;
+function quadro(){const m=modo();q.className='quadro '+m;q.style.setProperty('--ar',m==='original'?(v.videoWidth&&v.videoHeight?v.videoWidth/v.videoHeight:16/9):9/16);q.style.setProperty('--px',$('pos').value+'%');$('pos-box').hidden=m!=='centro';}
+function desenhar(){if(!D)return;$('hi').style.left=pct(S);$('hf').style.left=pct(E);const s=$('sel');s.style.left=pct(S);s.style.width=(100*(E-S)/D)+'%';$('se').style.width=pct(S);$('sd').style.left=pct(E);$('cab').style.left=pct(v.currentTime);$('ti').textContent=T(S);$('tf').textContent=T(E);$('td').textContent=T(E-S);$('rel').textContent=T(Math.max(0,v.currentTime-S))+' / '+T(E-S);}
+function sincBg(){if(modo()!=='blur')return;if(Math.abs(vbg.currentTime-v.currentTime)>0.25)vbg.currentTime=v.currentTime;}
+function ir(t){v.currentTime=t;if(modo()==='blur')vbg.currentTime=t;desenhar();}
+v.addEventListener('loadedmetadata',function(){D=Math.floor(v.duration*10)/10||60;S=0;E=Math.min(D,MAX);quadro();
+const r=$('ruler');[0,.25,.5,.75,1].forEach(function(f){const s=document.createElement('span');s.style.left=(f*100)+'%';s.textContent=T(D*f);r.appendChild(s);});
+const K=Math.max(4,Math.min(16,Math.round(tr.clientWidth/96)));$('faixa').style.backgroundImage='url(/faixa/__JOB__/__N__?q='+K+')';desenhar();});
+function tick(){if(v.paused)return;if(v.currentTime>=E){if($('loop').checked){ir(S);}else{v.pause();ir(S);return;}}sincBg();desenhar();requestAnimationFrame(tick);}
+v.addEventListener('play',function(){if(v.currentTime<S||v.currentTime>=E-0.05)ir(S);if(modo()==='blur'){vbg.currentTime=v.currentTime;vbg.play().catch(function(){});}$('play').textContent='⏸';tick();});
+v.addEventListener('pause',function(){vbg.pause();$('play').textContent='▶';});
+v.addEventListener('seeked',function(){sincBg();desenhar();});
+$('play').addEventListener('click',function(){if(v.paused)v.play();else v.pause();});
+q.addEventListener('click',function(){$('play').click();});
+function tdo(e){const r=tr.getBoundingClientRect();return Math.min(D,Math.max(0,(e.clientX-r.left)/r.width*D));}
+function mover(e){const t=tdo(e);
+if(arr==='i'){S=Math.max(0,Math.min(t,E-1));if(E-S>MAX)E=S+MAX;ir(S);}
+else if(arr==='f'){E=Math.min(D,Math.max(t,S+1));if(E-S>MAX)S=E-MAX;ir(Math.max(S,E-0.3));}
+else{ir(t);}}
+tr.addEventListener('pointerdown',function(e){const a=e.target.closest('.al');arr=a?(a.id==='hi'?'i':'f'):'c';tr.setPointerCapture(e.pointerId);if(!v.paused)v.pause();mover(e);e.preventDefault();});
+tr.addEventListener('pointermove',function(e){if(arr)mover(e);});
+['pointerup','pointercancel'].forEach(function(n){tr.addEventListener(n,function(){arr=null;});});
+document.querySelectorAll('.chips [data-d]').forEach(function(b){b.addEventListener('click',function(){const d=+b.dataset.d;E=Math.min(D,S+d);S=Math.max(0,E-d);if(E-S<1)E=Math.min(D,S+1);ir(S);});});
+$('b-ini').addEventListener('click',function(){S=Math.max(0,Math.min(v.currentTime,E-1));desenhar();});
+$('b-fim').addEventListener('click',function(){E=Math.min(D,Math.max(v.currentTime,S+1));if(E-S>MAX)E=S+MAX;desenhar();});
+document.querySelectorAll('input[name=enq]').forEach(function(r){r.addEventListener('change',function(){quadro();if(modo()==='blur')vbg.currentTime=v.currentTime;});});
+$('pos').addEventListener('input',quadro);
+$('vol').addEventListener('input',function(){const x=+$('vol').value;$('vol-t').textContent=x+'%';v.volume=Math.min(1,x/100);});
 const SITES={tiktok:'https://www.tiktok.com/upload',shorts:'https://studio.youtube.com/',reels:'https://www.instagram.com/'};
 const TAGS={tiktok:'🔥 Melhor momento da live! #kick #clips #fyp',shorts:'🔥 Melhor momento da live! #shorts #kick #clips',reels:'🔥 Melhor momento da live! #reels #kick #clips'};
-$('dest').addEventListener('change',function(){const d=$('dest').value;$('pub').hidden=!d;if(d){if($('enq').value==='original')$('enq').value='blur';if(!$('leg').value||Object.values(TAGS).includes($('leg').value))$('leg').value=TAGS[d];$('abrir').href=SITES[d];}});
+$('dest').addEventListener('change',function(){const d=$('dest').value;$('pub').hidden=!d;if(d){if(modo()==='original'){document.querySelector('input[name=enq][value=blur]').checked=true;quadro();}if(!$('leg').value||Object.values(TAGS).includes($('leg').value))$('leg').value=TAGS[d];$('abrir').href=SITES[d];}});
 $('copiar').addEventListener('click',async function(){try{await navigator.clipboard.writeText($('leg').value);$('copiar').textContent='Copiado ✓';}catch(_){$('leg').select();}});
-$('gerar').addEventListener('click',async function(){const m=$('msg'),b=$('gerar');m.className='msg';
-const dur=fim.value-ini.value;if($('dest').value&&dur>60){m.textContent='Dica: acima de 60 s alguns formatos podem recusar o vídeo.';}else{m.textContent='';}
-b.disabled=true;b.textContent='Gerando... aguarde';
-try{const r=await fetch('/api/editar/__JOB__/__N__',{method:'POST',credentials:'same-origin',headers:{'Content-Type':'application/json'},body:JSON.stringify({inicio:+ini.value,fim:+fim.value,enquadramento:$('enq').value,posicao:$('pos').value/100})});
+function limpar(){if(urlRes){URL.revokeObjectURL(urlRes);urlRes='';}$('res').hidden=true;$('res-v').removeAttribute('src');}
+$('descartar').addEventListener('click',limpar);
+$('exportar').addEventListener('click',async function(){const m=$('msg'),b=$('exportar');m.className='msg';m.textContent=$('dest').value&&E-S>60?'Dica: acima de 60 s alguns formatos podem recusar o vídeo.':'';v.pause();b.disabled=true;b.textContent='Gerando...';
+try{const r=await fetch('/api/editar/__JOB__/__N__',{method:'POST',credentials:'same-origin',headers:{'Content-Type':'application/json'},body:JSON.stringify({inicio:S,fim:E,enquadramento:modo(),posicao:$('pos').value/100,volume:$('vol').value/100})});
 if(!r.ok){let e='Não foi possível gerar o vídeo.';try{e=(await r.json()).erro||e;}catch(_){}throw new Error(e);}
-const blob=await r.blob();const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download='clipe___N___editado.mp4';document.body.appendChild(a);a.click();a.remove();setTimeout(function(){URL.revokeObjectURL(a.href);},60000);
-m.className='msg ok';m.textContent='Pronto! O download começou.';}
-catch(e){m.className='msg erro';m.textContent=e.message;}finally{b.disabled=false;b.textContent='Gerar e baixar';}});
+limpar();urlRes=URL.createObjectURL(await r.blob());$('res-v').src=urlRes;$('salvar').href=urlRes;$('salvar').download='clipe___N___editado.mp4';$('res').hidden=false;$('res').scrollIntoView({behavior:'smooth',block:'start'});m.className='msg ok';m.textContent='Confira a prévia e toque em "Salvar vídeo".';}
+catch(e){m.className='msg erro';m.textContent=e.message;}finally{b.disabled=false;b.textContent='Exportar';}});
 })();'''.replace("__JOB__", job_id).replace("__N__", str(n))
-    return _pagina_simples("", "Editor de clipe", corpo, script)
+    return _pagina_simples("", "Editor de clipe", corpo, script, _CSS_EDITOR)
 
 
 @app.route("/api/editar/<job_id>/<int:n>", methods=["POST"])
@@ -8186,15 +8271,17 @@ def api_editar(job_id, n):
     d = d if isinstance(d, dict) else {}
     try:
         ini, fim, pos = float(d.get("inicio", 0)), float(d.get("fim", 0)), float(d.get("posicao", 0.5))
+        vol = float(d.get("volume", 1.0))
     except (TypeError, ValueError):
         return jsonify({"erro": "Valores inválidos."}), 400
     enq = d.get("enquadramento")
-    if enq not in ("original", "centro", "blur") or not all(math.isfinite(x) for x in (ini, fim, pos)):
+    if enq not in ("original", "centro", "blur") or not all(math.isfinite(x) for x in (ini, fim, pos, vol)):
         return jsonify({"erro": "Valores inválidos."}), 400
     dur = fim - ini
     if ini < 0 or dur < 1 or dur > 180:
         return jsonify({"erro": "Escolha um trecho de 1 a 180 segundos."}), 400
     pos = min(1.0, max(0.0, pos))
+    vol = min(2.0, max(0.0, vol))
     cmd = ["ffmpeg", "-nostdin", "-y", "-loglevel", "error", "-ss", "%.3f" % ini, "-i", arq, "-t", "%.3f" % dur]
     if enq == "centro":
         cmd += ["-vf", "scale=1080:1920:force_original_aspect_ratio=increase,crop=1080:1920:(iw-1080)*%.4f:(ih-1920)/2,setsar=1" % pos]
@@ -8202,6 +8289,8 @@ def api_editar(job_id, n):
         cmd += ["-filter_complex",
                 "split[a][b];[a]scale=270:480:force_original_aspect_ratio=increase,crop=270:480,boxblur=6:2,scale=1080:1920[bg];"
                 "[b]scale=1080:1920:force_original_aspect_ratio=decrease[fg];[bg][fg]overlay=(W-w)/2:(H-h)/2,setsar=1"]
+    if abs(vol - 1.0) > 0.01:
+        cmd += ["-af", "volume=%.2f" % vol]
     fd, saida = tempfile.mkstemp(suffix=".mp4", dir=BASE)
     os.close(fd)
     cmd += ["-c:v", "libx264", "-preset", "veryfast", "-crf", "23", "-pix_fmt", "yuv420p",
