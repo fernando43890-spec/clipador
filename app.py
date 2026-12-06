@@ -1528,17 +1528,17 @@ HTML = r"""
     --texto: #eef2f8;
     --mutado: #94a1b6;
     --erro: #ff8091;
-    --verde: #56f26f;
-    --verde-2: #92f9a2;
-    --verde-esc: #1f9f47;
-    --acc-ink: #05120a;
-    --acc-soft: rgba(86, 242, 111, .12);
-    --acc-glow: rgba(86, 242, 111, .16);
-    --grad: linear-gradient(180deg, #68f880, #44e061);
+    --verde: #3fd0c4;
+    --verde-2: #7fe3da;
+    --verde-esc: #1a8f86;
+    --acc-ink: #04141a;
+    --acc-soft: rgba(63, 208, 196, .12);
+    --acc-glow: transparent;
+    --grad: #3fd0c4;
     --grad-titulo: linear-gradient(var(--texto), var(--texto));
     --live: #ff4d5e;
     --fonte: Figtree, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
-    --display: "Bricolage Grotesque", Figtree, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Arial, sans-serif;
+    --display: Figtree, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Arial, sans-serif;
     --lateral: 258px;
   }
 
@@ -1548,12 +1548,12 @@ HTML = r"""
     margin: 0; min-height: 100vh;
     font-family: var(--fonte); font-size: 16px; color: var(--texto); line-height: 1.5;
     -webkit-font-smoothing: antialiased; text-rendering: optimizeLegibility;
-    background: radial-gradient(900px 520px at 0% -12%, var(--acc-glow), transparent 62%), var(--bg);
+    background: var(--bg);
   }
   /* imagem de fundo bem discreta (a opacidade controla o quanto aparece) */
   body::before {
     content: ''; position: fixed; inset: 0; z-index: -1; pointer-events: none;
-    background: url('/fundo.jpg') center / cover no-repeat; opacity: .07;
+    background: none; opacity: 0;
   }
   .oculto { display: none; }
   button { font: inherit; }
@@ -1993,7 +1993,7 @@ HTML = r"""
       radial-gradient(900px 520px at 100% 0%, var(--acc-glow-2), transparent 60%);
   }
   body::before { opacity: .15; }
-  :root { --acc-glow-2: rgba(86, 242, 111, .07); }
+  :root { --acc-glow-2: transparent; }
   body.modo-tiktok {
     background:
       radial-gradient(1000px 560px at 0% -14%, rgba(37, 244, 238, .16), transparent 62%),
@@ -2100,7 +2100,7 @@ HTML = r"""
       display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px; min-height: 54px;
       border: 0; border-radius: 12px; background: transparent; color: var(--mutado); text-decoration: none; font: inherit; cursor: pointer;
     }
-    .bn-item span { font-size: 1.25rem; line-height: 1; }
+    .bn-item span { line-height: 0; } .menu-icon svg { display: block; }
     .bn-item small { font-size: .68rem; font-weight: 650; }
     .bn-item[aria-current="page"] { color: var(--texto); background: var(--acc-soft); }
     .bn-item[aria-current="page"] span { color: var(--verde); }
@@ -2131,28 +2131,28 @@ HTML = r"""
         <span></span><span></span><span></span>
       </button>
       <nav class="menu-site" id="menu-site" aria-label="Menu principal">
-        <a href="/" class="menu-link" aria-current="page"><span class="menu-icon" aria-hidden="true">⌂</span><span>Visão geral</span></a>
+        <a href="/" class="menu-link" aria-current="page"><span class="menu-icon" aria-hidden="true"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 11l9-8 9 8"/><path d="M5 10v10h14V10"/></svg></span><span>Visão geral</span></a>
         <button type="button" class="menu-link" id="menu-clipar-kick" aria-current="page"><span class="menu-brand-logo kick" aria-hidden="true">K</span><span>Clipar Kick</span></button>
         <button type="button" class="menu-link" id="menu-clipar-tiktok"><span class="menu-brand-logo tiktok" aria-hidden="true">♪</span><span>Clipar TikTok</span></button>
-        <a href="/lives" class="menu-link kick-only" id="menu-lives-kick"><span class="menu-icon" aria-hidden="true">◉</span><span>Lives ao vivo na Kick</span></a>
-        <a href="/biblioteca" class="menu-link"><span class="menu-icon" aria-hidden="true">▣</span><span>Minha Biblioteca</span></a>
-        <a href="/painel" class="menu-link"><span class="menu-icon" aria-hidden="true">▤</span><span>Painel</span></a>
-        <a href="/favoritos" class="menu-link"><span class="menu-icon" aria-hidden="true">★</span><span>Canais favoritos</span></a>
-        <a href="/estatisticas" class="menu-link"><span class="menu-icon" aria-hidden="true">◔</span><span>Estatísticas dos canais</span></a>
-        <a href="/configuracoes" class="menu-link"><span class="menu-icon" aria-hidden="true">⚙</span><span>Configurações</span></a>
-        <a href="/conta" class="menu-link" id="menu-conta"><span class="menu-icon" aria-hidden="true">♙</span><span>Entrar / Criar conta</span></a>
-        <button type="button" class="menu-link menu-feedback" id="menu-feedback"><span class="menu-icon" aria-hidden="true">✉</span><span>Enviar feedback</span></button>
+        <a href="/lives" class="menu-link kick-only" id="menu-lives-kick"><span class="menu-icon" aria-hidden="true"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="2"/><path d="M16.2 7.8a6 6 0 010 8.4M7.8 16.2a6 6 0 010-8.4M19 5a10 10 0 010 14M5 19a10 10 0 010-14"/></svg></span><span>Lives ao vivo na Kick</span></a>
+        <a href="/biblioteca" class="menu-link"><span class="menu-icon" aria-hidden="true"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="M10 9.5v5l4.5-2.5z"/></svg></span><span>Minha Biblioteca</span></a>
+        <a href="/painel" class="menu-link"><span class="menu-icon" aria-hidden="true"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="3" width="7" height="9" rx="1"/><rect x="14" y="3" width="7" height="5" rx="1"/><rect x="14" y="12" width="7" height="9" rx="1"/><rect x="3" y="16" width="7" height="5" rx="1"/></svg></span><span>Painel</span></a>
+        <a href="/favoritos" class="menu-link"><span class="menu-icon" aria-hidden="true"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3l2.7 5.6 6.1.9-4.4 4.3 1 6.1L12 17l-5.4 2.9 1-6.1L3.2 9.5l6.1-.9z"/></svg></span><span>Canais favoritos</span></a>
+        <a href="/estatisticas" class="menu-link"><span class="menu-icon" aria-hidden="true"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 20V11M12 20V4M19 20v-6"/></svg></span><span>Estatísticas dos canais</span></a>
+        <a href="/configuracoes" class="menu-link"><span class="menu-icon" aria-hidden="true"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M4.2 4.2l2.1 2.1M17.7 17.7l2.1 2.1M2 12h3M19 12h3M4.2 19.8l2.1-2.1M17.7 6.3l2.1-2.1"/></svg></span><span>Configurações</span></a>
+        <a href="/conta" class="menu-link" id="menu-conta"><span class="menu-icon" aria-hidden="true"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="8" r="4"/><path d="M4 21a8 8 0 0116 0"/></svg></span><span>Entrar / Criar conta</span></a>
+        <button type="button" class="menu-link menu-feedback" id="menu-feedback"><span class="menu-icon" aria-hidden="true"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="M3 7l9 6 9-6"/></svg></span><span>Enviar feedback</span></button>
 </nav>
       <button type="button" class="btn-pix" id="abrir-pix"><i aria-hidden="true">♥</i><span>Ajude a manter o site no ar</span></button>
     </div>
   </header>
 
   <nav class="bottom-nav" id="bottom-nav" aria-label="Navegação rápida">
-    <a href="/" class="bn-item"><span aria-hidden="true">⌂</span><small>Clipar</small></a>
-    <a href="/lives" class="bn-item"><span aria-hidden="true">◉</span><small>Lives</small></a>
-    <a href="/biblioteca" class="bn-item"><span aria-hidden="true">▣</span><small>Biblioteca</small></a>
-    <a href="/painel" class="bn-item"><span aria-hidden="true">▤</span><small>Painel</small></a>
-    <button type="button" class="bn-item" id="bn-mais" aria-label="Abrir menu"><span aria-hidden="true">☰</span><small>Menu</small></button>
+    <a href="/" class="bn-item"><span aria-hidden="true"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 11l9-8 9 8"/><path d="M5 10v10h14V10"/></svg></span><small>Clipar</small></a>
+    <a href="/lives" class="bn-item"><span aria-hidden="true"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="2"/><path d="M16.2 7.8a6 6 0 010 8.4M7.8 16.2a6 6 0 010-8.4M19 5a10 10 0 010 14M5 19a10 10 0 010-14"/></svg></span><small>Lives</small></a>
+    <a href="/biblioteca" class="bn-item"><span aria-hidden="true"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="M10 9.5v5l4.5-2.5z"/></svg></span><small>Biblioteca</small></a>
+    <a href="/painel" class="bn-item"><span aria-hidden="true"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="3" width="7" height="9" rx="1"/><rect x="14" y="3" width="7" height="5" rx="1"/><rect x="14" y="12" width="7" height="9" rx="1"/><rect x="3" y="16" width="7" height="5" rx="1"/></svg></span><small>Painel</small></a>
+    <button type="button" class="bn-item" id="bn-mais" aria-label="Abrir menu"><span aria-hidden="true"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16"/></svg></span><small>Menu</small></button>
   </nav>
   <script nonce="__NONCE__">(function(){var p=location.pathname.replace(/\/$/,'')||'/';document.querySelectorAll('#bottom-nav a').forEach(function(a){if(a.getAttribute('href')===p)a.setAttribute('aria-current','page');});var m=document.getElementById('bn-mais'),t=document.getElementById('menu-toggle');if(m&&t)m.addEventListener('click',function(){t.click();});})();</script>
 
@@ -2255,10 +2255,12 @@ HTML = r"""
         </div>
 
         <div class="caixa vazio oculto" id="vazio">
-          <svg viewBox="0 0 48 48" fill="none" aria-hidden="true"><rect x="5" y="9" width="38" height="30" rx="6" stroke="#aeb2c2" stroke-width="2"/><path d="M20 18.5v11l9-5.5z" fill="#58e879"/></svg>
+          <svg viewBox="0 0 48 48" fill="none" aria-hidden="true"><rect x="5" y="9" width="38" height="30" rx="6" stroke="#aeb2c2" stroke-width="2"/><path d="M20 18.5v11l9-5.5z" fill="#3fd0c4"/></svg>
           <strong>Seus clipes vão aparecer aqui</strong>
           <span id="vazio-ajuda">Cole o link de uma live da Kick, escolha como cortar e toque em cortar.</span>
         </div>
+
+        <a class="btn-mini oculto" id="ver-analise" target="_blank" rel="noopener">Ver análise da live</a>
 
         <div class="caixa oculto" id="lista"></div>
 
@@ -3424,6 +3426,8 @@ async function checar() {
   $('diag').textContent = d.diag || '-';
   atualizarListaClipes(Number(d.clipes || 0), meuJob, d.info || []);
 
+  const va = $('ver-analise');
+  if (d.estado === 'fim' && d.analise) { va.href = '/analise/' + meuJob; va.classList.remove('oculto'); } else { va.classList.add('oculto'); }
   const temMais = (d.restantes || 0) > 0;
   if (d.estado === 'fim' && temMais) {
     $('mais').style.display = 'block';
@@ -3625,13 +3629,16 @@ def cabecalhos(resp):
     h.setdefault("Referrer-Policy", "strict-origin-when-cross-origin")
     h.setdefault("Permissions-Policy", "camera=(), microphone=(), geolocation=(), payment=(), usb=()")
     h.setdefault("Cross-Origin-Opener-Policy", "same-origin")
+    h.setdefault("Cross-Origin-Resource-Policy", "same-origin")
+    h.setdefault("X-Permitted-Cross-Domain-Policies", "none")
+    h.setdefault("X-Robots-Tag", "noindex, nofollow") if request.path.startswith(("/admin", "/api/admin")) else None
     nonce = getattr(g, "nonce", None)
     if nonce:
         h["Content-Security-Policy"] = CSP_PAGINA.replace("{n}", nonce)
     else:
         h.setdefault("Content-Security-Policy", "frame-ancestors 'none'")
     if request.is_secure:
-        h.setdefault("Strict-Transport-Security", "max-age=31536000")
+        h.setdefault("Strict-Transport-Security", "max-age=31536000; includeSubDomains")
     if request.path in ("/logo.jpg", "/fundo.jpg"):
         h["Cache-Control"] = "public, max-age=86400"
     elif request.path.startswith(("/clipe/", "/ver/", "/thumb/")):
@@ -3639,6 +3646,113 @@ def cabecalhos(resp):
     else:
         h["Cache-Control"] = "no-store"
     return resp
+
+
+
+# ============================== DEFESA CONTRA ABUSO E ATAQUES ==============================
+# 1) Pedidos que alteram dados só valem se vierem do próprio site (Origin/Referer/Sec-Fetch-Site).
+# 2) Quem insiste em estourar os limites fica bloqueado por um tempo (todas as rotas).
+# 3) Rotas pesadas de leitura e as páginas novas também passam por limite.
+# 4) Erros do servidor nunca mostram detalhes internos.
+_METODOS_ESCRITA = ("POST", "PUT", "PATCH", "DELETE")
+_ABUSO = {}                       # ip -> (estouros, início da janela, bloqueado até)
+_ABUSO_LOCK = threading.Lock()
+ABUSO_MAX_ESTOUROS = _env_int("CLIPADOR_ABUSO_ESTOUROS", 25)    # estouros do limite numa janela de 5 min
+ABUSO_BLOQUEIO_S = _env_int("CLIPADOR_ABUSO_BLOQUEIO_MIN", 15) * 60
+ABUSO_GLOBAL_POR_MIN = _env_int("CLIPADOR_MAX_REQ_MIN", 600)    # pedidos por minuto por visitante, em qualquer rota
+_ROTAS_SEM_ORIGEM = ("/admin", "/api/admin")                     # admin usa senha Basic: o navegador não manda cookie de sessão
+
+
+def _abuso_bloqueado(ip):
+    agora = time.time()
+    with _ABUSO_LOCK:
+        e = _ABUSO.get(ip)
+        return int(e[2] - agora) + 1 if e and e[2] > agora else 0
+
+
+def _abuso_registrar(ip):
+    agora = time.time()
+    with _ABUSO_LOCK:
+        if len(_ABUSO) > 10000:
+            for k in [k for k, v in _ABUSO.items() if v[2] < agora and agora - v[1] > 300]:
+                del _ABUSO[k]
+        n, ini, ate = _ABUSO.get(ip, (0, agora, 0))
+        if agora - ini > 300:
+            n, ini = 0, agora
+        n += 1
+        if n >= ABUSO_MAX_ESTOUROS:
+            ate = agora + ABUSO_BLOQUEIO_S
+            n, ini = 0, agora
+            log.warning("Visitante bloqueado por abuso por %d min", ABUSO_BLOQUEIO_S // 60)
+        _ABUSO[ip] = (n, ini, ate)
+
+
+def _origem_confiavel():
+    """True se o pedido de escrita veio do próprio site."""
+    site = request.headers.get("Sec-Fetch-Site", "")
+    if site:
+        return site in ("same-origin", "none")
+    origem = request.headers.get("Origin") or request.headers.get("Referer") or ""
+    if not origem:
+        return False
+    try:
+        o = urlparse(origem)
+        return bool(o.scheme and o.netloc) and o.netloc.lower() == request.host.lower()
+    except ValueError:
+        return False
+
+
+@app.before_request
+def _defesa_geral():
+    ip = ip_cliente()
+    espera = _abuso_bloqueado(ip)
+    if espera:
+        resp = jsonify({"erro": "Acesso temporariamente bloqueado por excesso de pedidos. Tente de novo em %d min." % ((espera + 59) // 60)})
+        resp.status_code = 429
+        resp.headers["Retry-After"] = str(espera)
+        return resp
+    if request.path not in ("/logo.jpg", "/fundo.jpg"):
+        if _segundos_de_espera(("global", ip), ABUSO_GLOBAL_POR_MIN, 60):
+            _abuso_registrar(ip)
+            resp = jsonify({"erro": "Muitos pedidos seguidos. Espere um pouco."})
+            resp.status_code = 429
+            resp.headers["Retry-After"] = "30"
+            return resp
+    if request.method in _METODOS_ESCRITA and not request.path.startswith(_ROTAS_SEM_ORIGEM):
+        if not _origem_confiavel():
+            log.warning("Pedido %s recusado por origem inválida em %s", request.method, request.path[:60])
+            return jsonify({"erro": "Pedido recusado (origem não confiável)."}), 403
+    return None
+
+
+@app.errorhandler(404)
+def _erro_404(e):
+    return "Não encontrado", 404
+
+
+@app.errorhandler(405)
+def _erro_405(e):
+    return jsonify({"erro": "Método não permitido."}), 405
+
+
+@app.errorhandler(413)
+def _erro_413(e):
+    return jsonify({"erro": "Pedido grande demais."}), 413
+
+
+@app.errorhandler(500)
+def _erro_500(e):
+    log.error("Erro 500 em %s", request.path[:80])
+    return jsonify({"erro": "Erro interno. Tente de novo em instantes."}), 500
+
+
+@app.errorhandler(Exception)
+def _erro_inesperado(e):
+    from werkzeug.exceptions import HTTPException
+    if isinstance(e, HTTPException):
+        return e
+    log.exception("Exceção não tratada em %s", request.path[:80])
+    return jsonify({"erro": "Erro interno. Tente de novo em instantes."}), 500
 
 
 # ============================== UTILIDADES ==============================
@@ -3799,6 +3913,7 @@ def limitar(nome, maximo, janela_s=60):
         def interno(*args, **kwargs):
             espera = _segundos_de_espera((nome, ip_cliente()), maximo, janela_s)
             if espera:
+                _abuso_registrar(ip_cliente())
                 resp = jsonify({"erro": "Muitas requisições seguidas. Espere %d s e tente de novo." % espera})
                 resp.status_code = 429
                 resp.headers["Retry-After"] = str(espera)
@@ -5576,6 +5691,7 @@ def cortar_clipe(job_id, idx, ini, formato, frase=None):
         pasta, stream = j["pasta"], j["stream"]
         headers, tam = j["headers"], j["tamanho_clipe"]
         canal = j.get("canal", "")
+        j.setdefault("inicios", {})[idx] = int(ini)
 
     user_agent, extra = cabecalhos_ffmpeg(headers)
     saida = os.path.join(pasta, "clipe_%03d.mp4" % idx)
@@ -5869,6 +5985,7 @@ def gravar_vod(job_id, url, tamanho_clipe, quantidade, formato="original"):
                   msg="Achei %d momentos. Cortando..." % len(primeiros),
                   diag="Chat: %d mensagens analisadas; texto disponível para as legendas." % len(mensagens_chat),
                   picos=ranking, usados=len(primeiros), stream=stream, headers=headers,
+                  dur_s=int(dur), titulo_live=str(escolhida.get("titulo") or "")[:120],
                   chat_mensagens=mensagens_chat)
 
     cortar_lote(job_id, primeiros, formato)
@@ -6011,11 +6128,11 @@ def _auth_usuario_atual():
 _CONTA_HTML = r'''<!doctype html>
 <html lang="pt-BR"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Minha conta | Clipador da Kick</title><link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,700;12..96,800&family=Figtree:wght@400;500;600;700&display=swap"><style>
-:root{color-scheme:dark;--bg:#0b0f15;--card:#131923;--line:rgba(160,182,214,.22);--green:#56f26f;--text:#eef2f8;--muted:#94a1b6}
-*{box-sizing:border-box}body{margin:0;min-height:100vh;background:radial-gradient(900px 520px at 50% -10%,rgba(86,242,111,.14),transparent 62%),#0b0f15;font:16px Figtree,system-ui,-apple-system,Segoe UI,sans-serif;-webkit-font-smoothing:antialiased;color:var(--text);display:grid;place-items:center;padding:22px}
+:root{color-scheme:dark;--bg:#0b0f15;--card:#131923;--line:rgba(160,182,214,.22);--green:#3fd0c4;--text:#eef2f8;--muted:#94a1b6}
+*{box-sizing:border-box}body{margin:0;min-height:100vh;background:radial-gradient(900px 520px at 50% -10%,rgba(63,208,196,.14),transparent 62%),#0b0f15;font:16px Figtree,system-ui,-apple-system,Segoe UI,sans-serif;-webkit-font-smoothing:antialiased;color:var(--text);display:grid;place-items:center;padding:22px}
 main{width:min(100%,460px);border:1px solid var(--line);border-radius:22px;background:var(--card);padding:clamp(22px,5vw,34px);box-shadow:0 24px 70px #0008}
 a{color:var(--green);text-decoration:none}.marca{text-align:center;margin-bottom:24px}.marca strong{display:block;font-family:'Bricolage Grotesque',Figtree,system-ui,sans-serif;font-size:1.5rem;font-weight:800;letter-spacing:.03em}.marca span{color:var(--muted);font-size:.88rem}
-h1{font-family:'Bricolage Grotesque',Figtree,system-ui,sans-serif;font-size:1.5rem;font-weight:800;letter-spacing:-.02em;margin:0 0 7px}.sub{color:var(--muted);font-size:.9rem;line-height:1.5;margin:0 0 22px}.tabs{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-bottom:20px}.tabs button{border:1px solid var(--line);border-radius:10px;padding:11px;background:#0f141c;color:var(--muted);font-weight:700;cursor:pointer}.tabs button.ativo{background:rgba(86,242,111,.12);border-color:var(--green);color:var(--text)}label{display:block;font-size:.86rem;font-weight:650;margin:14px 0 7px}input{width:100%;padding:14px;border:1px solid var(--line);border-radius:12px;background:#0f141c;color:var(--text);font:inherit;outline:none}input:focus{border-color:var(--green)}.acao{width:100%;padding:14px;margin-top:20px;border:0;border-radius:14px;background:linear-gradient(180deg,#68f880,#44e061);color:#05120a;font-family:'Bricolage Grotesque',Figtree,system-ui,sans-serif;font-weight:700;font-size:1.05rem;cursor:pointer}.acao:disabled{opacity:.55;cursor:wait}.msg{display:none;margin-top:16px;padding:12px;border:1px solid var(--line);border-radius:10px;color:var(--muted);font-size:.88rem;line-height:1.5}.msg.visivel{display:block}.voltar{display:block;text-align:center;margin-top:22px;color:var(--muted);font-size:.88rem}.conta-logada{display:none;text-align:center}.conta-logada p{color:var(--muted);overflow-wrap:anywhere}.secundario{background:transparent;border:1px solid var(--line);color:var(--text);border-radius:10px;padding:12px 18px;cursor:pointer}
+h1{font-family:'Bricolage Grotesque',Figtree,system-ui,sans-serif;font-size:1.5rem;font-weight:800;letter-spacing:-.02em;margin:0 0 7px}.sub{color:var(--muted);font-size:.9rem;line-height:1.5;margin:0 0 22px}.tabs{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-bottom:20px}.tabs button{border:1px solid var(--line);border-radius:10px;padding:11px;background:#0f141c;color:var(--muted);font-weight:700;cursor:pointer}.tabs button.ativo{background:rgba(63,208,196,.12);border-color:var(--green);color:var(--text)}label{display:block;font-size:.86rem;font-weight:650;margin:14px 0 7px}input{width:100%;padding:14px;border:1px solid var(--line);border-radius:12px;background:#0f141c;color:var(--text);font:inherit;outline:none}input:focus{border-color:var(--green)}.acao{width:100%;padding:14px;margin-top:20px;border:0;border-radius:14px;background:linear-gradient(180deg,#3fd0c4,#3fd0c4);color:#05120a;font-family:'Bricolage Grotesque',Figtree,system-ui,sans-serif;font-weight:700;font-size:1.05rem;cursor:pointer}.acao:disabled{opacity:.55;cursor:wait}.msg{display:none;margin-top:16px;padding:12px;border:1px solid var(--line);border-radius:10px;color:var(--muted);font-size:.88rem;line-height:1.5}.msg.visivel{display:block}.voltar{display:block;text-align:center;margin-top:22px;color:var(--muted);font-size:.88rem}.conta-logada{display:none;text-align:center}.conta-logada p{color:var(--muted);overflow-wrap:anywhere}.secundario{background:transparent;border:1px solid var(--line);color:var(--text);border-radius:10px;padding:12px 18px;cursor:pointer}
 </style></head><body><main>
 <div class="marca"><strong>CLIPADOR</strong><span>Powered by Kick</span></div>
 <section id="painel-form"><h1 id="titulo">Entre na sua conta</h1><p class="sub">Acesse sua conta ou crie uma gratuitamente para usar o Clipador.</p>
@@ -6703,7 +6820,7 @@ def _responder_pagina(modo="inicio"):
   .painel-sub { color:var(--mutado); margin:7px 0 0; line-height:1.5; }
   .painel-status { display:flex; align-items:center; gap:8px; padding:9px 12px; border:1px solid var(--borda); border-radius:99px; color:var(--mutado); font-size:.8rem; }
   .painel-status i { width:8px; height:8px; border-radius:50%; background:#777; display:inline-block; }
-  .painel-status.ativo i { background:#58e879; }
+  .painel-status.ativo i { background:#3fd0c4; }
   .painel-cards { display:grid; grid-template-columns:repeat(auto-fit,minmax(min(100%,220px),1fr)); gap:14px; margin-bottom:26px; }
   .painel-card { border:1px solid var(--borda); border-radius:18px; background:var(--surface); padding:18px; }
   .painel-card span { display:block; color:var(--mutado); font-size:.74rem; letter-spacing:.06em; font-weight:700; }
@@ -6719,7 +6836,7 @@ def _responder_pagina(modo="inicio"):
   .painel-tabela th { color:var(--mutado); font-weight:600; font-size:.74rem; border-bottom:1px solid var(--borda); }
   .painel-tabela td { color:var(--texto); border-bottom:1px solid var(--borda); }
   .painel-tabela tr:last-child td { border-bottom:0; }
-  .painel-tabela .res-ok { color:#58e879; } .painel-tabela .res-erro { color:#f0b4a8; } .painel-tabela .res-andamento { color:#e5ad4d; }
+  .painel-tabela .res-ok { color:#3fd0c4; } .painel-tabela .res-erro { color:#f0b4a8; } .painel-tabela .res-andamento { color:#e5ad4d; }
   .painel-sep { margin-top:28px; } .painel-conta { margin-bottom:14px; }
   .barra { height:8px; border-radius:99px; background:var(--borda); overflow:hidden; margin:12px 0 8px; } .barra i { display:block; height:100%; width:0; background:var(--verde); }
   #p-vazio, #a-vazio { color:var(--mutado); text-align:center; padding:22px; margin:0; }
@@ -6832,7 +6949,7 @@ def _responder_pagina(modo="inicio"):
   function atualizarCanais(){const s=document.getElementById('drive-canal');if(!s)return;const atual=s.value;const nomes=[...new Set(arquivosAtuais.map(a=>a.canal).filter(Boolean))].sort();s.replaceChildren(new Option('Todos os canais',''));nomes.forEach(n=>s.appendChild(new Option(n,n)));if(nomes.includes(atual))s.value=atual;}
   async function carregarArquivos(){if(lista)lista.textContent='Atualizando seus clipes...';try{const r=await fetch('/api/google/drive/files',{credentials:'same-origin',cache:'no-store'});const d=await r.json();if(!r.ok)throw new Error(d.erro||'Falha ao carregar');arquivosAtuais=d.arquivos||[];atualizarCanais();const f=document.getElementById('biblioteca-ferramentas');if(f)f.hidden=false;renderizar();}catch(e){if(lista)lista.textContent='Não foi possível carregar os clipes agora. Tente atualizar novamente.';}}
   document.getElementById('drive-busca')?.addEventListener('input',renderizar);document.getElementById('drive-ordem')?.addEventListener('change',renderizar);document.getElementById('drive-plataforma')?.addEventListener('change',renderizar);document.getElementById('drive-canal')?.addEventListener('change',renderizar);document.getElementById('drive-atualizar')?.addEventListener('click',carregarArquivos);
-  try{const r=await fetch('/api/google/drive/status',{credentials:'same-origin',cache:'no-store'});const d=await r.json();if(!d.autenticado){ds.innerHTML='<i aria-hidden="true"></i> Entre na sua conta para conectar';const b=document.getElementById('drive-conectar');if(b)b.href='/conta?proxima=/biblioteca';}else if(d.conectado){ds.innerHTML='<i aria-hidden="true" style="background:#58e879"></i> Google Drive conectado';const m=document.getElementById('drive-mensagem');if(m)m.textContent='Drive conectado: '+(d.email||'sua conta Google')+'. Seus próximos clipes serão enviados automaticamente para sua pasta Clipador.';const b=document.getElementById('drive-conectar');if(b)b.textContent='Reconectar Google Drive';await carregarArquivos();}else{ds.innerHTML='<i aria-hidden="true"></i> Google Drive ainda não conectado';if(lista)lista.textContent='Conecte seu Google Drive para visualizar seus clipes nesta página.';if(d.configurado===false){const m=document.getElementById('drive-mensagem');if(m)m.textContent='A configuração do Google Drive ainda está pendente no servidor.';}}}catch(_){ds.textContent='Não foi possível verificar o Google Drive';}
+  try{const r=await fetch('/api/google/drive/status',{credentials:'same-origin',cache:'no-store'});const d=await r.json();if(!d.autenticado){ds.innerHTML='<i aria-hidden="true"></i> Entre na sua conta para conectar';const b=document.getElementById('drive-conectar');if(b)b.href='/conta?proxima=/biblioteca';}else if(d.conectado){ds.innerHTML='<i aria-hidden="true" style="background:#3fd0c4"></i> Google Drive conectado';const m=document.getElementById('drive-mensagem');if(m)m.textContent='Drive conectado: '+(d.email||'sua conta Google')+'. Seus próximos clipes serão enviados automaticamente para sua pasta Clipador.';const b=document.getElementById('drive-conectar');if(b)b.textContent='Reconectar Google Drive';await carregarArquivos();}else{ds.innerHTML='<i aria-hidden="true"></i> Google Drive ainda não conectado';if(lista)lista.textContent='Conecte seu Google Drive para visualizar seus clipes nesta página.';if(d.configurado===false){const m=document.getElementById('drive-mensagem');if(m)m.textContent='A configuração do Google Drive ainda está pendente no servidor.';}}}catch(_){ds.textContent='Não foi possível verificar o Google Drive';}
 })();
 </script>'''
 
@@ -7503,7 +7620,7 @@ _ADMIN_HTML = """<!doctype html>
   .sub { color: #a9bbae; font-size: .85rem; margin: 0 0 14px; }
   .item { background: #0c120e; border: 1px solid rgba(110,220,145,.18); border-radius: 12px; padding: 12px 14px; margin-bottom: 10px; }
   .topo { display: flex; justify-content: space-between; gap: 8px; font-size: .78rem; color: #a9bbae; margin-bottom: 6px; }
-  .tipo { font-weight: 800; color: #58e879; }
+  .tipo { font-weight: 800; color: #3fd0c4; }
   .tipo.problema { color: #ff7a93; }
   .msg { white-space: pre-wrap; overflow-wrap: anywhere; }
   .vazio { color: #a9bbae; text-align: center; padding: 30px 0; }
@@ -7566,7 +7683,7 @@ _STATS_HTML = """<!doctype html>
   main { max-width: 760px; margin: 0 auto; }
   h1 { font-size: 1.3rem; margin: 6px 0 10px; }
   .card { background: #0c120e; border: 1px solid rgba(110,220,145,.18); border-radius: 12px; padding: 12px 14px; margin-bottom: 12px; }
-  .card b { color: #58e879; }
+  .card b { color: #3fd0c4; }
   .rolar { overflow-x: auto; }
   table { border-collapse: collapse; width: 100%; font-size: .85rem; white-space: nowrap; }
   th, td { padding: 6px 10px; text-align: right; border-bottom: 1px solid rgba(255,255,255,.08); }
@@ -7884,6 +8001,7 @@ def _drive_contar(user_id):
 
 
 @app.route("/painel")
+@limitar("painel_pg", 60)
 def pagina_painel():
     stat_visita(ip_cliente())
     return _responder_pagina("painel")
@@ -7919,7 +8037,7 @@ def api_painel():
 
 # ============================== PÁGINAS EXTRAS: ESTATÍSTICAS, CONFIGURAÇÕES, EDITOR, ARMAZENAMENTO ==============================
 _CSS_BASE = r'''
-:root{color-scheme:dark;--bg:#0f1117;--surf:#171a23;--borda:#272b38;--texto:#eef0f6;--mut:#8f96a8;--acc:#8b5cf6;--ok:#58e879;--erro:#f0b4a8}
+:root{color-scheme:dark;--bg:#0b0f15;--surf:#131923;--borda:rgba(160,182,214,.14);--texto:#eef2f8;--mut:#94a1b6;--acc:#3fd0c4;--ok:#3fd0c4;--erro:#ff8091}
 *{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--texto);font:15px/1.5 system-ui,-apple-system,Segoe UI,Roboto,sans-serif}
 .topo{display:flex;gap:4px;align-items:center;flex-wrap:wrap;padding:10px 14px;border-bottom:1px solid var(--borda);background:var(--surf);position:sticky;top:0;z-index:5}
 .topo a{color:var(--mut);text-decoration:none;padding:9px 12px;border-radius:10px;font-weight:600;font-size:.86rem}
@@ -7929,9 +8047,9 @@ h1{font-size:1.5rem;margin:0 0 4px}.sub{color:var(--mut);margin:0 0 18px}
 .cartao{background:var(--surf);border:1px solid var(--borda);border-radius:16px;padding:16px;margin-bottom:14px}
 .cartao span.t{display:block;color:var(--mut);font-size:.74rem;font-weight:700;letter-spacing:.05em}.cartao strong.n{display:block;margin-top:8px;font-size:1.5rem}
 label{display:block;color:var(--mut);font-size:.8rem;font-weight:600;margin:12px 0 6px}
-input,select,textarea{width:100%;min-height:46px;padding:10px 12px;border-radius:12px;border:1px solid var(--borda);background:#0f121a;color:var(--texto);font:inherit;font-size:16px}
+input,select,textarea{width:100%;min-height:46px;padding:10px 12px;border-radius:12px;border:1px solid var(--borda);background:#0f141c;color:var(--texto);font:inherit;font-size:16px}
 input[type=range]{padding:0;min-height:32px;accent-color:var(--acc)}
-button,.btn{min-height:48px;padding:10px 18px;border:0;border-radius:12px;background:var(--acc);color:#fff;font:inherit;font-weight:700;cursor:pointer;text-decoration:none;display:inline-flex;align-items:center;justify-content:center}
+button,.btn{min-height:48px;padding:10px 18px;border:0;border-radius:12px;background:var(--acc);color:#04141a;font:inherit;font-weight:700;cursor:pointer;text-decoration:none;display:inline-flex;align-items:center;justify-content:center}
 button.sec,.btn.sec{background:transparent;border:1px solid var(--borda);color:var(--texto)}button:disabled{opacity:.5;cursor:wait}
 .grade{display:grid;gap:12px;grid-template-columns:repeat(auto-fit,minmax(min(100%,200px),1fr))}
 .msg{min-height:1.4em;margin-top:10px;font-size:.86rem;color:var(--mut)}.msg.ok{color:var(--ok)}.msg.erro{color:var(--erro)}
@@ -8041,6 +8159,7 @@ def api_stats_canais():
 
 
 @app.route("/estatisticas")
+@limitar("stats_pg", 60)
 def pagina_stats_canais():
     corpo = '''<h1>Estatísticas dos canais</h1><p class="sub">Espectadores, tempo ao vivo e ranking dos últimos 30 dias (coletado a cada poucos minutos).</p>
 <div class="grade" id="resumo"></div><div class="cartao rolar"><table><thead><tr><th>#</th><th>Canal</th><th>Média de espectadores</th><th>Pico</th><th>Tempo ao vivo</th><th>Presença</th></tr></thead><tbody id="linhas"></tbody></table><p class="msg" id="msg">Carregando...</p></div>'''
@@ -8105,6 +8224,7 @@ def api_preferencias():
 
 
 @app.route("/configuracoes")
+@limitar("conf_pg", 60)
 def pagina_configuracoes():
     corpo = '''<h1>Perfil e configurações</h1><p class="sub" id="conta">Carregando...</p>
 <div class="cartao" id="form" hidden>
@@ -8153,15 +8273,15 @@ main{max-width:1180px}
 .quadro video{position:absolute;inset:0;width:100%;height:100%;background:#000;object-fit:contain}
 .quadro.centro #v{object-fit:cover;object-position:var(--px) 50%}
 #vbg{display:none;filter:blur(16px);transform:scale(1.25);object-fit:cover;opacity:.9}.quadro.blur #vbg{display:block}.quadro.blur #v{background:transparent}
-.ctl{display:flex;align-items:center;gap:10px;width:100%;max-width:760px;background:#161a24;border-radius:999px;padding:6px 12px}
+.ctl{display:flex;align-items:center;gap:10px;width:100%;max-width:760px;background:#131923;border-radius:999px;padding:6px 12px}
 .ctl button{min-height:40px;min-width:40px;padding:0 14px;border-radius:999px}.ctl .rel{font-variant-numeric:tabular-nums;color:var(--mut);font-size:.86rem}.ctl label{display:flex;gap:6px;align-items:center;margin:0 0 0 auto;font-size:.8rem}.ctl input{width:auto;min-height:0}
 .lado .cartao{margin:0 0 12px}.lado h3{margin:0 0 8px;font-size:.78rem;letter-spacing:.06em;color:var(--mut)}
 .opcs{display:grid;gap:8px;grid-template-columns:1fr 1fr 1fr}.opc{position:relative;margin:0}.opc input{position:absolute;opacity:0;inset:0;min-height:0;width:100%;height:100%;cursor:pointer}
 .opc span{display:block;padding:12px 6px;border:1px solid var(--borda);border-radius:12px;text-align:center;font-weight:650;font-size:.78rem;color:var(--texto)}
-.opc input:checked+span{border-color:var(--acc);background:#251d45}
+.opc input:checked+span{border-color:var(--acc);background:rgba(63,208,196,.14)}
 .vol{display:flex;align-items:center;gap:10px}.vol b{min-width:48px;text-align:right}
 .tl{padding:14px}.ruler{position:relative;height:20px;color:var(--mut);font-size:.72rem}.ruler span{position:absolute;transform:translateX(-50%);top:0}.ruler span:first-child{transform:none}.ruler span:last-child{transform:translateX(-100%)}
-.trilha{position:relative;height:68px;border-radius:12px;background:#0f121a;touch-action:none;user-select:none;cursor:pointer;margin:4px 8px 0}
+.trilha{position:relative;height:68px;border-radius:12px;background:#0f141c;touch-action:none;user-select:none;cursor:pointer;margin:4px 8px 0}
 .faixa{position:absolute;inset:0;border-radius:12px;background-size:100% 100%;background-color:#1a1f2b;opacity:.9}
 .sombra{position:absolute;top:0;bottom:0;background:rgba(8,10,16,.72);pointer-events:none}#se{left:0;border-radius:12px 0 0 12px}#sd{right:0;border-radius:0 12px 12px 0}
 .sel{position:absolute;top:0;bottom:0;border-top:3px solid var(--acc);border-bottom:3px solid var(--acc);pointer-events:none}
@@ -8203,6 +8323,7 @@ def faixa_clipe(job_id, n):
 
 
 @app.route("/editar/<job_id>/<int:n>")
+@limitar("editar_pg", 60)
 def pagina_editar(job_id, n):
     if not RE_JOB_ID.match(job_id) or not _arquivo_do_clipe(job_id, n):
         return "Clipe não encontrado (os arquivos expiram depois de %d minutos)." % (VALIDADE_S // 60), 404
@@ -8256,7 +8377,7 @@ document.querySelectorAll('input[name=enq]').forEach(function(r){r.addEventListe
 $('pos').addEventListener('input',quadro);
 $('vol').addEventListener('input',function(){const x=+$('vol').value;$('vol-t').textContent=x+'%';v.volume=Math.min(1,x/100);});
 const SITES={tiktok:'https://www.tiktok.com/upload',shorts:'https://studio.youtube.com/',reels:'https://www.instagram.com/'};
-const TAGS={tiktok:'🔥 Melhor momento da live! #kick #clips #fyp',shorts:'🔥 Melhor momento da live! #shorts #kick #clips',reels:'🔥 Melhor momento da live! #reels #kick #clips'};
+const TAGS={tiktok:'Melhor momento da live! #kick #clips #fyp',shorts:'Melhor momento da live! #shorts #kick #clips',reels:'Melhor momento da live! #reels #kick #clips'};
 $('dest').addEventListener('change',function(){const d=$('dest').value;$('pub').hidden=!d;if(d){if(modo()==='original'){document.querySelector('input[name=enq][value=blur]').checked=true;quadro();}if(!$('leg').value||Object.values(TAGS).includes($('leg').value))$('leg').value=TAGS[d];$('abrir').href=SITES[d];}});
 $('copiar').addEventListener('click',async function(){try{await navigator.clipboard.writeText($('leg').value);$('copiar').textContent='Copiado ✓';}catch(_){$('leg').select();}});
 function limpar(){if(urlRes){URL.revokeObjectURL(urlRes);urlRes='';}$('res').hidden=true;$('res-v').removeAttribute('src');}
@@ -8429,18 +8550,19 @@ def api_favoritos_remover(plataforma, canal):
 
 
 _CSS_FAV = r'''
-.add{display:grid;gap:10px}.seg{display:grid;grid-template-columns:1fr 1fr;gap:8px}.seg button{background:#10131b;border:1px solid var(--borda);color:var(--mut)}.seg button.at{border-color:var(--acc);color:var(--texto);background:#251d45}
+.add{display:grid;gap:10px}.seg{display:grid;grid-template-columns:1fr 1fr;gap:8px}.seg button{background:#10131b;border:1px solid var(--borda);color:var(--mut)}.seg button.at{border-color:var(--acc);color:var(--texto);background:rgba(63,208,196,.14)}
 .linha{display:grid;grid-template-columns:1fr auto;gap:8px}.ord{display:flex;justify-content:flex-end;margin-top:10px}.ord select{width:auto;min-width:170px;min-height:40px}
 .favs{display:grid;gap:14px;grid-template-columns:repeat(auto-fill,minmax(min(100%,300px),1fr))}
-.fav{background:var(--surf);border:1px solid var(--borda);border-radius:18px;overflow:hidden}.fav.on{border-color:#4b3a8f}
+.fav{background:var(--surf);border:1px solid var(--borda);border-radius:18px;overflow:hidden}.fav.on{border-color:#2a6f69}
 .cap{position:relative;aspect-ratio:16/9;background:#0b0d13}.cap img{width:100%;height:100%;object-fit:cover;display:block}.cap p{position:absolute;left:0;right:0;bottom:0;margin:0;padding:22px 12px 10px;background:linear-gradient(transparent,rgba(0,0,0,.85));font-weight:650;font-size:.86rem}
-.id{display:flex;align-items:center;gap:12px;padding:14px}.av{width:46px;height:46px;border-radius:50%;background:#2a2150;display:grid;place-items:center;font-weight:800;overflow:hidden;flex:none}.av img{width:100%;height:100%;object-fit:cover}
+.id{display:flex;align-items:center;gap:12px;padding:14px}.av{width:46px;height:46px;border-radius:50%;background:#16302f;display:grid;place-items:center;font-weight:800;overflow:hidden;flex:none}.av img{width:100%;height:100%;object-fit:cover}
 .id b{display:block}.id small{color:var(--mut)}.pill{margin-left:auto;padding:6px 10px;border-radius:999px;font-size:.68rem;font-weight:800;letter-spacing:.05em;background:#2a2d38;color:var(--mut);white-space:nowrap}.pill.on{background:#e0634f;color:#fff}
 .acoes{display:grid;grid-template-columns:repeat(3,1fr);border-top:1px solid var(--borda)}.acoes a,.acoes button{min-height:48px;background:transparent;border:0;border-radius:0;color:var(--texto);text-decoration:none;display:flex;align-items:center;justify-content:center;font:inherit;font-size:.84rem;font-weight:650;cursor:pointer}.acoes>*+*{border-left:1px solid var(--borda)}
 '''
 
 
 @app.route("/favoritos")
+@limitar("fav_pg", 60)
 def pagina_favoritos():
     corpo = '''<h1>Canais favoritos</h1><p class="sub">Monte sua lista de streamers e veja quem está ao vivo.</p>
 <div class="cartao add"><div class="seg"><button type="button" class="at" id="s-kick">Kick</button><button type="button" id="s-tiktok">TikTok</button></div>
@@ -8464,9 +8586,9 @@ const tx=document.createElement('div');const b=document.createElement('b');b.tex
 const pill=document.createElement('span');pill.className='pill'+(on?' on':'');pill.textContent=(on?'EM LIVE':f.status==='offline'?'OFFLINE':'INDISPONÍVEL')+' · '+NOME[f.plataforma].toUpperCase();
 id.append(av,tx,pill);c.appendChild(id);
 const ac=document.createElement('div');ac.className='acoes';
-const a1=document.createElement('a');a1.href='/?clipar='+f.plataforma+':'+encodeURIComponent(f.canal);a1.textContent='✂ Clipar';
-const a2=document.createElement('a');a2.href=f.plataforma==='tiktok'?'https://www.tiktok.com/@'+encodeURIComponent(f.canal):'https://kick.com/'+encodeURIComponent(f.canal);a2.target='_blank';a2.rel='noopener';a2.textContent='↗ Abrir';
-const bt=document.createElement('button');bt.type='button';bt.textContent='🗑 Remover';bt.addEventListener('click',async function(){if(!confirm('Remover '+f.canal+' dos favoritos?'))return;await fetch('/api/favoritos/'+f.plataforma+'/'+encodeURIComponent(f.canal),{method:'DELETE',credentials:'same-origin'});carregar();});
+const a1=document.createElement('a');a1.href='/?clipar='+f.plataforma+':'+encodeURIComponent(f.canal);a1.textContent='Clipar';
+const a2=document.createElement('a');a2.href=f.plataforma==='tiktok'?'https://www.tiktok.com/@'+encodeURIComponent(f.canal):'https://kick.com/'+encodeURIComponent(f.canal);a2.target='_blank';a2.rel='noopener';a2.textContent='Abrir';
+const bt=document.createElement('button');bt.type='button';bt.textContent='Remover';bt.addEventListener('click',async function(){if(!confirm('Remover '+f.canal+' dos favoritos?'))return;await fetch('/api/favoritos/'+f.plataforma+'/'+encodeURIComponent(f.canal),{method:'DELETE',credentials:'same-origin'});carregar();});
 ac.append(a1,a2,bt);c.appendChild(ac);box.appendChild(c);});}
 async function carregar(){try{const r=await fetch('/api/favoritos',{credentials:'same-origin',cache:'no-store'});
 if(r.status===401){logado=false;$('vazio').textContent='';const a=document.createElement('a');a.className='btn';a.href='/conta?proxima=/favoritos';a.textContent='Entrar para ter seus favoritos';$('vazio').appendChild(a);return;}
@@ -8570,6 +8692,7 @@ def _admin_ou_resposta():
 
 
 @app.route("/api/admin/usuarios")
+@limitar("adm_us", 60)
 def api_admin_usuarios():
     bloqueio = _admin_ou_resposta()
     if bloqueio:
@@ -8592,6 +8715,7 @@ def api_admin_usuarios():
 
 
 @app.route("/api/admin/usuarios/<uid>/bloqueio", methods=["POST"])
+@limitar("adm_bloq", 20)
 def api_admin_bloqueio(uid):
     bloqueio = _admin_ou_resposta()
     if bloqueio:
@@ -8613,6 +8737,7 @@ def api_admin_bloqueio(uid):
 
 
 @app.route("/api/admin/processamento")
+@limitar("adm_pr", 90)
 def api_admin_processamento():
     bloqueio = _admin_ou_resposta()
     if bloqueio:
@@ -8639,6 +8764,7 @@ def api_admin_processamento():
 
 
 @app.route("/api/admin/erros")
+@limitar("adm_er", 90)
 def api_admin_erros():
     bloqueio = _admin_ou_resposta()
     if bloqueio:
@@ -8651,19 +8777,20 @@ def api_admin_erros():
 
 
 _CSS_ADMIN = r'''
-.abas{display:flex;gap:8px;flex-wrap:wrap;margin:6px 0 14px}.abas button{min-height:42px;background:#10131b;border:1px solid var(--borda);color:var(--mut);padding:0 16px}.abas button.at{background:#1d3d2c;border-color:#58e879;color:#58e879}
+.abas{display:flex;gap:8px;flex-wrap:wrap;margin:6px 0 14px}.abas button{min-height:42px;background:#10131b;border:1px solid var(--borda);color:var(--mut);padding:0 16px}.abas button.at{background:#1d3d2c;border-color:#3fd0c4;color:#3fd0c4}
 .res{display:grid;gap:12px;grid-template-columns:repeat(auto-fit,minmax(min(100%,200px),1fr));margin-bottom:14px}
 .barra{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:12px}.barra input{flex:1;min-width:180px}.barra select{width:auto}
 .us{display:grid;gap:14px;grid-template-columns:repeat(auto-fill,minmax(min(100%,300px),1fr))}.u{background:var(--surf);border:1px solid var(--borda);border-radius:16px;padding:16px;text-align:center}
-.u .av{width:56px;height:56px;border-radius:50%;background:#1d3d2c;color:#58e879;display:grid;place-items:center;font-weight:800;font-size:1.3rem;margin:0 auto 8px}.u b{display:block;overflow-wrap:anywhere}.u small{color:var(--mut);display:block}
-.st{display:inline-block;margin:8px 0;padding:4px 10px;border-radius:8px;font-size:.72rem;font-weight:700;background:#1d3d2c;color:#58e879}.st.b{background:#46211c;color:#f0b4a8}.st.p{background:#3a2f12;color:#e5ad4d}
+.u .av{width:56px;height:56px;border-radius:50%;background:#1d3d2c;color:#3fd0c4;display:grid;place-items:center;font-weight:800;font-size:1.3rem;margin:0 auto 8px}.u b{display:block;overflow-wrap:anywhere}.u small{color:var(--mut);display:block}
+.st{display:inline-block;margin:8px 0;padding:4px 10px;border-radius:8px;font-size:.72rem;font-weight:700;background:#1d3d2c;color:#3fd0c4}.st.b{background:#46211c;color:#f0b4a8}.st.p{background:#3a2f12;color:#e5ad4d}
 .mt{display:grid;grid-template-columns:repeat(3,1fr);gap:6px;margin:10px 0;font-size:.74rem;color:var(--mut)}.mt b{display:block;color:var(--texto);font-size:1rem}
-.u button{width:100%}.u button.b{background:#46211c}.tag{padding:3px 8px;border-radius:6px;font-size:.7rem;font-weight:700;background:#232838}.tag.e{background:#46211c;color:#f0b4a8}.tag.w{background:#3a2f12;color:#e5ad4d}
+.u button{width:100%}.u button.b{background:#46211c;color:#f0b4a8}.tag{padding:3px 8px;border-radius:6px;font-size:.7rem;font-weight:700;background:#232838}.tag.e{background:#46211c;color:#f0b4a8}.tag.w{background:#3a2f12;color:#e5ad4d}
 td.m{white-space:normal;min-width:260px;color:var(--mut)}
 '''
 
 
 @app.route("/admin/painel")
+@limitar("adm_pg", 30)
 def pagina_admin_painel():
     bloqueio = _admin_ou_resposta()
     if bloqueio:
@@ -8705,6 +8832,108 @@ carregarUsuarios();ciclo();setInterval(function(){if(!document.hidden)ciclo();},
     return _pagina_simples("", "Painel administrativo", corpo, script, _CSS_ADMIN)
 
 
+@app.route("/api/analise/<job_id>")
+@limitar("analise", 30)
+def api_analise(job_id):
+    """Dados reais da análise: chat por minuto, picos escolhidos e força de cada um frente à live."""
+    if not RE_JOB_ID.match(job_id):
+        return jsonify({"erro": "Não encontrada."}), 404
+    with JOBS_LOCK:
+        j = JOBS.get(job_id)
+        if not j or not j.get("picos") or not j.get("dur_s"):
+            return jsonify({"erro": "Análise indisponível para esta tarefa."}), 404
+        dur, tam = int(j["dur_s"]), int(j.get("tamanho_clipe") or 30)
+        titulo, canal = str(j.get("titulo_live") or ""), str(j.get("canal") or "")
+        picos = [(int(a), int(b)) for a, b in j["picos"]]
+        tempos = [m["t"] for m in (j.get("chat_mensagens") or []) if isinstance(m, dict) and "t" in m]
+        inicios = dict(j.get("inicios") or {})
+        n_clipes = int(j.get("clipes") or 0)
+    minutos = max(1, (dur + 59) // 60)
+    hist = [0] * minutos
+    for t in tempos:
+        i = int(t) // 60
+        if 0 <= i < minutos:
+            hist[i] += 1
+    cobertos = sum(1 for x in hist if x > 0) or 1
+    media_30s = max(0.5, len(tempos) / cobertos / 2)          # msgs por 30 s nos minutos que tiveram chat lido
+    topo = max(1, picos[0][1])
+    cands = []
+    for n in range(1, n_clipes + 1):
+        ini = inicios.get(n - 1, inicios.get(str(n - 1)))
+        if ini is None or not _arquivo_do_clipe(job_id, n):
+            continue
+        rank, score = next(((r + 1, s) for r, (a, s) in enumerate(picos) if a == int(ini)), (None, 0))
+        cands.append({"n": n, "ini": int(ini), "fim": int(ini) + tam, "msgs": score, "rank": rank,
+                      "nota": round(100 * score / topo), "intensidade": round(score / media_30s, 1)})
+    return jsonify({"duracao_s": dur, "titulo": titulo, "canal": canal, "mensagens": len(tempos), "pico_min": max(hist),
+                    "hist": hist, "total_picos": len(picos), "candidatos": cands,
+                    "nota_media": round(sum(c["nota"] for c in cands) / len(cands)) if cands else 0,
+                    "maior_intensidade": max((c["intensidade"] for c in cands), default=0)})
+
+
+_CSS_ANALISE = r'''
+main{max-width:1240px}
+.top{display:flex;justify-content:space-between;align-items:flex-end;gap:12px;flex-wrap:wrap;margin-bottom:16px}.top h1{margin:0 0 2px}
+.cards{display:grid;gap:12px;grid-template-columns:repeat(auto-fit,minmax(min(100%,170px),1fr));margin-bottom:14px}
+.cards .cartao{margin:0}.cards strong.n{font-size:1.7rem}.cards small{color:var(--mut);display:block;margin-top:2px}
+.graf{padding:14px 14px 8px}.graf h3,.lado h3,.lista h3{margin:0 0 10px;font-size:.78rem;letter-spacing:.06em;color:var(--mut);font-weight:700}
+#graf{width:100%;height:140px;display:block}.bar{fill:rgba(63,208,196,.45)}.jan{fill:rgba(63,208,196,.16);stroke:var(--acc);stroke-width:1}.marca{cursor:pointer}.marca.at .jan{fill:rgba(63,208,196,.34)}.marca text{fill:var(--texto);font-size:11px;font-weight:700;text-anchor:middle}
+.eixo{display:flex;justify-content:space-between;color:var(--mut);font-size:.72rem;margin-top:4px}
+.ana{display:grid;gap:14px;grid-template-columns:minmax(0,1fr)}
+@media(min-width:1000px){.ana{grid-template-columns:300px minmax(0,1fr) 290px}.ana .lista{grid-column:1;grid-row:1}.ana .centro{grid-column:2;grid-row:1}.ana .lado{grid-column:3;grid-row:1}}
+@media(max-width:999px){.ana .centro{order:1}.ana .lado{order:2}.ana .lista{order:3}}
+.lista,.lado,.centro{background:var(--surf);border:1px solid var(--borda);border-radius:16px;padding:14px}
+.it{display:grid;grid-template-columns:96px 1fr;gap:10px;width:100%;text-align:left;background:transparent;border:1px solid var(--borda);border-radius:12px;padding:8px;margin-bottom:8px;color:var(--texto);min-height:0;font-weight:500}
+.it.at{border-color:var(--acc);background:rgba(63,208,196,.08)}.it img{width:96px;height:60px;object-fit:cover;border-radius:8px;background:#0b0d13}
+.it b{display:block;font-size:.88rem}.it small{color:var(--mut);font-variant-numeric:tabular-nums}.it .nb{height:4px;border-radius:2px;background:var(--borda);margin-top:6px;overflow:hidden}.it .nb i{display:block;height:100%;background:var(--acc)}
+.it .tg{display:inline-block;font-size:.66rem;font-weight:800;padding:1px 6px;border-radius:5px;background:var(--acc);color:#04141a;margin-right:6px}
+.centro video{width:100%;max-height:56vh;background:#000;border-radius:12px}.centro h2{font-size:1.05rem;margin:0 0 10px}
+.nota{font-size:3rem;font-weight:800;line-height:1;color:var(--acc)}.nota small{font-size:1rem;color:var(--mut);font-weight:600}
+.mot{list-style:none;padding:0;margin:14px 0;display:grid;gap:10px}.mot li{font-size:.86rem;color:var(--mut);border-left:2px solid var(--acc);padding-left:10px}.mot b{color:var(--texto)}
+.lado .btn,.lado button{width:100%;margin-top:8px}.sub2{color:var(--mut);font-size:.8rem;margin:10px 0 0}
+'''
+
+
+@app.route("/analise/<job_id>")
+@limitar("analise_pg", 60)
+def pagina_analise(job_id):
+    if not RE_JOB_ID.match(job_id):
+        return "Análise não encontrada.", 404
+    corpo = '''<div class="top"><div><h1>Análise da live</h1><p class="sub" id="sub">Carregando...</p></div></div>
+<div class="cards" id="cards"></div>
+<div class="cartao graf"><h3>ATIVIDADE DO CHAT</h3><svg id="graf" viewBox="0 0 1000 140" preserveAspectRatio="none" role="img" aria-label="Mensagens do chat ao longo da live"></svg><div class="eixo" id="eixo"></div></div>
+<div class="ana"><div class="lista"><h3>MOMENTOS ESCOLHIDOS</h3><div id="lista"></div></div>
+<div class="centro"><h2 id="vt">—</h2><video id="v" controls playsinline preload="metadata"></video></div>
+<div class="lado"><h3>FORÇA DO MOMENTO</h3><div class="nota"><span id="nota">—</span><small> /100</small></div><ul class="mot" id="mot"></ul>
+<a class="btn" id="editar">Editar este clipe</a><a class="btn sec" id="baixar">Baixar clipe</a>
+<p class="sub2">A nota compara as mensagens do chat nesse trecho com o melhor momento da live. A intensidade mostra quantas vezes o chat ficou acima da média.</p></div></div>
+<p class="msg" id="msg"></p>'''
+    script = r'''(async function(){const $=i=>document.getElementById(i),JOB='__JOB__';
+const H=s=>{s=Math.max(0,Math.round(s));const h=Math.floor(s/3600),m=Math.floor(s%3600/60),x=s%60;return(h?String(h).padStart(2,'0')+':':'')+String(m).padStart(2,'0')+':'+String(x).padStart(2,'0');};
+let d;try{const r=await fetch('/api/analise/'+JOB,{cache:'no-store'});if(!r.ok)throw 0;d=await r.json();}catch(_){$('sub').textContent='';$('msg').textContent='Análise indisponível. Ela existe enquanto os clipes dessa tarefa não expiram.';return;}
+$('sub').textContent=(d.canal?'@'+d.canal+' · ':'')+(d.titulo||'Melhores momentos pelo chat');
+[['MOMENTOS',String(d.candidatos.length),'de '+d.total_picos+' picos achados'],['NOTA MÉDIA',String(d.nota_media),'de 100'],['MAIOR INTENSIDADE',d.maior_intensidade+'×','sobre a média do chat'],['MENSAGENS LIDAS',d.mensagens.toLocaleString('pt-BR'),'pico de '+d.pico_min+' por minuto'],['DURAÇÃO DA LIVE',H(d.duracao_s),'']].forEach(function(c){const e=document.createElement('div');e.className='cartao';const a=document.createElement('span');a.className='t';a.textContent=c[0];const b=document.createElement('strong');b.className='n';b.textContent=c[1];const s=document.createElement('small');s.textContent=c[2];e.append(a,b,s);$('cards').appendChild(e);});
+const NS='http://www.w3.org/2000/svg',W=1000,HH=140,svg=$('graf'),B=Math.max(1,Math.ceil(d.hist.length/300)),bars=[];
+for(let i=0;i<d.hist.length;i+=B){const p=d.hist.slice(i,i+B);bars.push(p.reduce((a,b)=>a+b,0)/p.length);}
+const mx=Math.max(1,Math.max.apply(null,bars)),bw=W/bars.length;
+bars.forEach(function(v,i){const h=Math.round(v/mx*(HH-26));const r=document.createElementNS(NS,'rect');r.setAttribute('x',i*bw+.5);r.setAttribute('y',HH-h);r.setAttribute('width',Math.max(1,bw-1));r.setAttribute('height',h);r.setAttribute('class','bar');svg.appendChild(r);});
+const marcas={};d.candidatos.slice().sort((a,b)=>a.ini-b.ini).forEach(function(c,i){c.ord=i+1;const x=c.ini/d.duracao_s*W,w=Math.max(8,(c.fim-c.ini)/d.duracao_s*W),g=document.createElementNS(NS,'g');g.setAttribute('class','marca');
+const r=document.createElementNS(NS,'rect');r.setAttribute('x',x);r.setAttribute('y',0);r.setAttribute('width',w);r.setAttribute('height',HH);r.setAttribute('class','jan');
+const t=document.createElementNS(NS,'text');t.setAttribute('x',x+w/2);t.setAttribute('y',14);t.textContent=c.ord;g.append(r,t);g.addEventListener('click',function(){sel(c.n);});svg.appendChild(g);marcas[c.n]=g;});
+[0,.25,.5,.75,1].forEach(function(f){const s=document.createElement('span');s.textContent=H(d.duracao_s*f);$('eixo').appendChild(s);});
+const itens={};d.candidatos.slice().sort((a,b)=>b.nota-a.nota||a.ini-b.ini).forEach(function(c,i){const b=document.createElement('button');b.type='button';b.className='it';
+const im=document.createElement('img');im.alt='';im.loading='lazy';im.src='/thumb/'+JOB+'/'+c.n;im.addEventListener('error',function(){im.style.visibility='hidden';});
+const w=document.createElement('div');const t=document.createElement('b');if(i===0){const tg=document.createElement('span');tg.className='tg';tg.textContent='TOP';t.appendChild(tg);}t.appendChild(document.createTextNode('Momento '+c.ord));
+const s=document.createElement('small');s.textContent=H(c.ini)+' – '+H(c.fim)+' · '+c.nota;const nb=document.createElement('div');nb.className='nb';const ni=document.createElement('i');ni.style.width=c.nota+'%';nb.appendChild(ni);w.append(t,s,nb);b.append(im,w);b.addEventListener('click',function(){sel(c.n);});$('lista').appendChild(b);itens[c.n]=b;});
+function sel(n){const c=d.candidatos.find(x=>x.n===n);if(!c)return;Object.keys(itens).forEach(function(k){itens[k].classList.toggle('at',+k===n);marcas[k].classList.toggle('at',+k===n);});
+$('vt').textContent='Momento '+c.ord+' · '+H(c.ini)+' – '+H(c.fim);const v=$('v');v.src='/ver/'+JOB+'/'+n;v.load();$('nota').textContent=c.nota;
+const m=$('mot');m.replaceChildren();[['Chat: ',c.msgs+' mensagens em 30 s ('+c.intensidade+'× a média da live)'],['Ranking: ',c.rank?('#'+c.rank+' entre '+d.total_picos+' picos'):'fora do ranking'],['Na live: ',H(c.ini)+' a '+H(c.fim)+' ('+(c.fim-c.ini)+' s)']].forEach(function(p){const li=document.createElement('li');const b=document.createElement('b');b.textContent=p[0];li.append(b,document.createTextNode(p[1]));m.appendChild(li);});
+$('editar').href='/editar/'+JOB+'/'+n;$('baixar').href='/clipe/'+JOB+'/'+n;$('baixar').setAttribute('download','');}
+if(d.candidatos.length){sel(d.candidatos.slice().sort((a,b)=>b.nota-a.nota)[0].n);}else{$('msg').textContent='Nenhum clipe disponível nesta tarefa.';}
+})();'''.replace("__JOB__", job_id)
+    return _pagina_simples("", "Análise da live", corpo, script, _CSS_ANALISE)
+
+
 @app.route("/status/<job_id>")
 @limitar("status", 90)
 def status(job_id):
@@ -8744,6 +8973,7 @@ def status(job_id):
             "diag": diagnostico,
             "info": j.get("info", []),
             "restantes": max(0, len(j.get("picos", [])) - j.get("usados", 0)),
+            "analise": bool(j.get("picos") and j.get("dur_s")),
             "drive_enviados": int(j.get("drive_uploads") or 0),
             "drive_erros": list(j.get("drive_errors") or [])[-3:],
         })
