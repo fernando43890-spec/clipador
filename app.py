@@ -2302,7 +2302,7 @@ HTML = r"""
           </div>
         </div>
         <div class="tiktok-live-video-wrap">
-          <video id="tiktok-live-video" controls playsinline webkit-playsinline autoplay muted></video>
+          <video id="tiktok-live-video" controls playsinline webkit-playsinline autoplay></video>
         </div>
         <div class="tiktok-live-actions">
           <button type="button" class="sec" id="tiktok-live-som">Ativar som</button>
@@ -2541,7 +2541,7 @@ function plataforma(url) {
     const host = u.hostname.replace(/^www\./, '').toLowerCase();
     const partes = u.pathname.split('/').filter(Boolean);
     if (host === 'kick.com' && partes[0] && RE_SLUG.test(partes[0])) {
-      return {nome: 'Kick', canal: partes[0], embed: 'https://player.kick.com/' + partes[0] + '?autoplay=true'};
+      return {nome: 'Kick', canal: partes[0], embed: 'https://player.kick.com/' + partes[0] + '?autoplay=true&muted=false'};
     }
     if (host === 'tiktok.com' && partes[0] && /^@[A-Za-z0-9._]{2,24}$/.test(partes[0])) {
       return {nome: 'TikTok LIVE', canal: partes[0].slice(1), embed: ''};
@@ -2810,8 +2810,8 @@ async function iniciarPreviewTikTok() {
   $('tiktok-live-nome').textContent = '@' + usuario;
   tiktokVideo.autoplay = true;
   tiktokVideo.playsInline = true;
-  tiktokVideo.muted = true; // navegadores normalmente só permitem autoplay automático sem áudio
-  $('tiktok-live-som').textContent = 'Ativar som';
+  tiktokVideo.muted = false; // tenta com som (o toque do usuário libera); se o navegador bloquear, cai para mudo
+  $('tiktok-live-som').textContent = 'Silenciar';
   tiktokStatus.textContent = 'Preparando a transmissão em HLS para este aparelho...';
   try {
     await encerrarHlsTikTok();
@@ -2913,8 +2913,22 @@ async function iniciarPreviewTikTok() {
       tiktokVideo.addEventListener('playing', iniciou);
       tiktokVideo.addEventListener('error', falhou);
       const tentativa = tiktokVideo.play();
+      const falhaFinal = function(e) {
+        if (terminou) return;
+        terminou = true; clearTimeout(timer);
+        tiktokVideo.removeEventListener('playing', iniciou);
+        tiktokVideo.removeEventListener('error', falhou);
+        reject(new Error('O navegador bloqueou a reprodução: ' + (e && e.name ? e.name : 'toque novamente em Assistir live')));
+      };
       if (tentativa && tentativa.catch) tentativa.catch(function(e) {
         if (terminou) return;
+        if (e && e.name === 'NotAllowedError' && !tiktokVideo.muted) {   // sem som o navegador libera
+          tiktokVideo.muted = true;
+          $('tiktok-live-som').textContent = 'Ativar som';
+          const t2 = tiktokVideo.play();
+          if (t2 && t2.catch) t2.catch(falhaFinal);
+          return;
+        }
         terminou = true; clearTimeout(timer);
         tiktokVideo.removeEventListener('playing', iniciou);
         tiktokVideo.removeEventListener('error', falhou);
@@ -2922,7 +2936,7 @@ async function iniciarPreviewTikTok() {
       });
     });
     await aguardarReproducao;
-    tiktokStatus.textContent = 'Live de @' + usuario + ' reproduzindo automaticamente sem som. Ative o áudio se desejar; você já pode clipar a transmissão.';
+    tiktokStatus.textContent = 'Live de @' + usuario + (tiktokVideo.muted ? ' reproduzindo sem som (o navegador bloqueou o áudio automático). Toque em "Ativar som"; você já pode clipar a transmissão.' : ' reproduzindo com som. Você já pode clipar a transmissão.');
   } catch (erro) {
     let mensagem = erro && erro.message ? erro.message : 'Não foi possível iniciar a reprodução desta live.';
     if (tiktokHlsToken) {
@@ -2963,7 +2977,7 @@ $('url').addEventListener('blur', function() {
 window.addEventListener('pagehide', function() { if (tiktokHlsToken) encerrarHlsTikTok(); });
 
 // ---------- lives agora ----------
-function embedDe(c) { return 'https://player.kick.com/' + c.canal + '?autoplay=true'; }
+function embedDe(c) { return 'https://player.kick.com/' + c.canal + '?autoplay=true&muted=false'; }
 function linkDe(c) { return 'https://kick.com/' + c.canal; }
 
 function criarPlayer(c) {
