@@ -2086,6 +2086,31 @@ HTML = r"""
     body.menu-aberto::after { content: ""; position: fixed; inset: 0; z-index: 1998; background: rgba(4,6,10,.68); }
     .menu-link { min-height: 52px; font-size: 1rem; }
   }
+  /* ---------- celular: navegação inferior, toques maiores, vídeos e clipes ---------- */
+  .bottom-nav { display: none; }
+  @media (max-width: 899px) {
+    body { padding-bottom: calc(76px + env(safe-area-inset-bottom, 0px)); }
+    .bottom-nav {
+      display: grid; grid-template-columns: repeat(5, 1fr); position: fixed; left: 0; right: 0; bottom: 0; z-index: 1500;
+      padding: 6px 6px calc(6px + env(safe-area-inset-bottom, 0px)); background: var(--surface);
+      border-top: 1px solid var(--borda); box-shadow: 0 -10px 30px rgba(0,0,0,.35);
+    }
+    .bn-item {
+      display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px; min-height: 54px;
+      border: 0; border-radius: 12px; background: transparent; color: var(--mutado); text-decoration: none; font: inherit; cursor: pointer;
+    }
+    .bn-item span { font-size: 1.25rem; line-height: 1; }
+    .bn-item small { font-size: .68rem; font-weight: 650; }
+    .bn-item[aria-current="page"] { color: var(--texto); background: var(--acc-soft); }
+    .bn-item[aria-current="page"] span { color: var(--verde); }
+    a, button, select, summary, label { -webkit-tap-highlight-color: transparent; touch-action: manipulation; }
+    input:not([type=checkbox]):not([type=radio]), select, textarea { font-size: 16px !important; min-height: 48px; }
+    .btn-mini, .btn-drive, .drive-excluir { min-height: 48px; }
+    .clipe-acoes { display: grid !important; grid-template-columns: 1fr 1fr; gap: 8px; }
+    .clipe-acoes .btn-mini { flex: none; width: 100%; font-size: .86rem; }
+    .clipe-video, .drive-player, #tiktok-live-video { width: 100%; max-height: 62vh; border-radius: 12px; }
+    .modal { max-width: calc(100vw - 24px); }
+  }
   @media (max-width: 380px) {
     .topbar-inner { gap: 8px; padding-left: 12px; padding-right: 12px; }
     .brand-copy strong { font-size: .95rem; }
@@ -2111,12 +2136,23 @@ HTML = r"""
         <a href="/lives" class="menu-link kick-only" id="menu-lives-kick"><span class="menu-icon" aria-hidden="true">◉</span><span>Lives ao vivo na Kick</span></a>
         <a href="/biblioteca" class="menu-link"><span class="menu-icon" aria-hidden="true">▣</span><span>Minha Biblioteca</span></a>
         <a href="/painel" class="menu-link"><span class="menu-icon" aria-hidden="true">▤</span><span>Painel</span></a>
+        <a href="/estatisticas" class="menu-link"><span class="menu-icon" aria-hidden="true">◔</span><span>Estatísticas dos canais</span></a>
+        <a href="/configuracoes" class="menu-link"><span class="menu-icon" aria-hidden="true">⚙</span><span>Configurações</span></a>
         <a href="/conta" class="menu-link" id="menu-conta"><span class="menu-icon" aria-hidden="true">♙</span><span>Entrar / Criar conta</span></a>
         <button type="button" class="menu-link menu-feedback" id="menu-feedback"><span class="menu-icon" aria-hidden="true">✉</span><span>Enviar feedback</span></button>
 </nav>
       <button type="button" class="btn-pix" id="abrir-pix"><i aria-hidden="true">♥</i><span>Ajude a manter o site no ar</span></button>
     </div>
   </header>
+
+  <nav class="bottom-nav" id="bottom-nav" aria-label="Navegação rápida">
+    <a href="/" class="bn-item"><span aria-hidden="true">⌂</span><small>Clipar</small></a>
+    <a href="/lives" class="bn-item"><span aria-hidden="true">◉</span><small>Lives</small></a>
+    <a href="/biblioteca" class="bn-item"><span aria-hidden="true">▣</span><small>Biblioteca</small></a>
+    <a href="/painel" class="bn-item"><span aria-hidden="true">▤</span><small>Painel</small></a>
+    <button type="button" class="bn-item" id="bn-mais" aria-label="Abrir menu"><span aria-hidden="true">☰</span><small>Menu</small></button>
+  </nav>
+  <script nonce="__NONCE__">(function(){var p=location.pathname.replace(/\/$/,'')||'/';document.querySelectorAll('#bottom-nav a').forEach(function(a){if(a.getAttribute('href')===p)a.setAttribute('aria-current','page');});var m=document.getElementById('bn-mais'),t=document.getElementById('menu-toggle');if(m&&t)m.addEventListener('click',function(){t.click();});})();</script>
 
   <main class="wrap">
     <div class="layout">
@@ -3297,6 +3333,11 @@ function criarItemClipe(i, jobId) {
   aBaixar.setAttribute('download', '');
   acoes.appendChild(bAssistir);
   acoes.appendChild(bCopiar);
+  const aEditar = el('a', 'btn-mini sec', 'Editar');
+  aEditar.href = '/editar/' + jobId + '/' + i;
+  aEditar.target = '_blank';
+  aEditar.rel = 'noopener';
+  acoes.appendChild(aEditar);
   acoes.appendChild(aBaixar);
   topo.appendChild(acoes);
 
@@ -6661,7 +6702,19 @@ def _responder_pagina(modo="inicio"):
   .painel-tabela td { color:var(--texto); border-bottom:1px solid var(--borda); }
   .painel-tabela tr:last-child td { border-bottom:0; }
   .painel-tabela .res-ok { color:#58e879; } .painel-tabela .res-erro { color:#f0b4a8; } .painel-tabela .res-andamento { color:#e5ad4d; }
-  #p-vazio { color:var(--mutado); text-align:center; padding:22px; margin:0; }
+  .painel-sep { margin-top:28px; } .painel-conta { margin-bottom:14px; }
+  .barra { height:8px; border-radius:99px; background:var(--borda); overflow:hidden; margin:12px 0 8px; } .barra i { display:block; height:100%; width:0; background:var(--verde); }
+  #p-vazio, #a-vazio { color:var(--mutado); text-align:center; padding:22px; margin:0; }
+  @media (max-width:620px) {
+    .painel-cards { grid-template-columns:1fr 1fr; }
+    .painel-card.destaque { grid-column:1/-1; }
+    .painel-filtros { width:100%; } .painel-filtros select { flex:1; min-width:0; }
+    .painel-tabela, .painel-tabela tbody { display:block; width:100%; min-width:0; }
+    .painel-tabela thead { display:none; }
+    .painel-tabela tr { display:grid; grid-template-columns:1fr 1fr; gap:8px 12px; padding:13px 14px; border-bottom:1px solid var(--borda); }
+    .painel-tabela td { display:block; padding:0; border:0; white-space:normal; }
+    .painel-tabela td::before { content:attr(data-label); display:block; color:var(--mutado); font-size:.68rem; margin-bottom:2px; }
+  }
 '''
         bloco = '''
     <section class="painel-pagina" aria-labelledby="painel-titulo">
@@ -6682,9 +6735,17 @@ def _responder_pagina(modo="inicio"):
         </div>
       </div>
       <div class="painel-tabela-wrap">
-        <table class="painel-tabela"><thead><tr><th>Data</th><th>Plataforma</th><th>Canal</th><th>Tipo</th><th>Duração</th><th>Clipes</th><th>No Drive</th><th>Resultado</th></tr></thead><tbody id="p-linhas"></tbody></table>
+        <table class="painel-tabela" id="p-tab-hist"><thead><tr><th>Data</th><th>Plataforma</th><th>Canal</th><th>Tipo</th><th>Duração</th><th>Clipes</th><th>No Drive</th><th>Resultado</th></tr></thead><tbody id="p-linhas"></tbody></table>
         <p id="p-vazio" hidden>Nenhuma clipagem no histórico ainda.</p>
       </div>
+      <div class="painel-titulo-tab painel-sep"><h2>Armazenamento</h2><a class="btn-mini sec" href="/biblioteca">Abrir biblioteca</a></div>
+      <div class="painel-card painel-conta"><span>ESPAÇO DA SUA CONTA GOOGLE</span><div class="barra"><i id="a-barra"></i></div><small id="a-texto">—</small></div>
+      <div class="painel-cards">
+        <div class="painel-card"><span>VÍDEOS NO DRIVE</span><strong id="a-videos">—</strong></div>
+        <div class="painel-card"><span>ESPAÇO DOS CLIPES</span><strong id="a-bytes">—</strong></div>
+        <div class="painel-card"><span>TEMPORÁRIOS NO SERVIDOR</span><strong id="a-temp">—</strong></div>
+      </div>
+      <div class="painel-tabela-wrap"><table class="painel-tabela"><thead><tr><th>Plataforma</th><th>Canal</th><th>Vídeos</th><th>Tamanho</th></tr></thead><tbody id="a-linhas"></tbody></table><p id="a-vazio" hidden>Nenhum clipe organizado no Drive ainda.</p></div>
     </section>
 '''
         script = r'''<script nonce="__NONCE__">
@@ -6692,6 +6753,7 @@ def _responder_pagina(modo="inicio"):
   const $=id=>document.getElementById(id);let hist=[];
   if(!$('p-linhas'))return;
   const dur=s=>{s=Math.round(s||0);const m=Math.floor(s/60);return m?m+'min '+String(s%60).padStart(2,'0')+'s':s+'s';};
+  const ROT=['Data','Plataforma','Canal','Tipo','Duração','Clipes','No Drive','Resultado'];
   const TIPOS={live:'Captura ao vivo',vod:'Melhores momentos',mais:'Mais clipes'};
   const RES={ok:'Concluído',erro:'Falhou',andamento:'Em andamento'};
   function desenhar(){
@@ -6704,7 +6766,7 @@ def _responder_pagina(modo="inicio"):
       cel(h.plataforma==='tiktok'?'TikTok':h.plataforma==='kick'?'Kick':'—');
       cel(h.canal?'@'+h.canal:'—');cel(TIPOS[h.modo]||'—');cel(dur(h.duracao_s));cel(String(h.clipes||0));cel((h.drive||0)+' de '+(h.clipes||0));
       cel(h.resultado==='ok'&&!h.clipes?'Sem clipes':(RES[h.resultado]||'—'),'res-'+h.resultado);
-      tb.appendChild(tr);});
+      [...tr.children].forEach((td,i)=>{td.dataset.label=ROT[i];});tb.appendChild(tr);});
   }
   async function carregar(){
     try{
@@ -6720,6 +6782,19 @@ def _responder_pagina(modo="inicio"):
       hist=d.historico||[];desenhar();
     }catch(_){}
   }
+  const tam=b=>b>=1073741824?(b/1073741824).toFixed(2)+' GB':(b/1048576).toFixed(1)+' MB';
+  async function armazenamento(){
+    try{const r=await fetch('/api/armazenamento',{credentials:'same-origin',cache:'no-store'});if(!r.ok)return;const d=await r.json(),dr=d.drive;
+      $('a-temp').textContent=d.temporarios;
+      if(!dr){$('a-texto').textContent='Conecte o Google Drive na Biblioteca para ver o espaço.';$('a-vazio').hidden=false;return;}
+      $('a-videos').textContent=dr.videos;$('a-bytes').textContent=tam(dr.bytes);
+      const q=dr.quota||{};if(q.limite>0){$('a-barra').style.width=Math.min(100,100*q.usado/q.limite)+'%';$('a-texto').textContent=tam(q.usado)+' de '+tam(q.limite)+' usados na conta';}
+      else if(q.usado){$('a-texto').textContent=tam(q.usado)+' usados (sem limite informado)';}else{$('a-texto').textContent='Espaço da conta indisponível.';}
+      const tb=$('a-linhas');tb.replaceChildren();$('a-vazio').hidden=dr.canais.length>0;
+      dr.canais.forEach(function(c){const tr=document.createElement('tr');[c.plataforma==='tiktok'?'TikTok':c.plataforma==='kick'?'Kick':'Sem classificação',c.canal?'@'+c.canal:'—',String(c.videos),tam(c.bytes)].forEach(function(t,i){const td=document.createElement('td');td.textContent=t;td.dataset.label=['Plataforma','Canal','Vídeos','Tamanho'][i];tr.appendChild(td);});tb.appendChild(tr);});
+    }catch(_){}
+  }
+  armazenamento();setInterval(function(){if(!document.hidden)armazenamento();},60000);
   $('p-filtro-plat').addEventListener('change',desenhar);$('p-filtro-res').addEventListener('change',desenhar);
   carregar();setInterval(function(){if(!document.hidden)carregar();},6000);
 })();
@@ -6743,6 +6818,13 @@ def _responder_pagina(modo="inicio"):
 })();
 </script>'''
 
+    if modo == "inicio":
+        script_sessao += r'''
+<script nonce="__NONCE__">
+(async function(){try{const r=await fetch('/api/preferencias',{credentials:'same-origin',cache:'no-store'});if(!r.ok)return;const p=(await r.json()).preferencias||{};
+const set=function(id,v){const e=document.getElementById(id);if(!e||v==null)return;if(e.tagName==='SELECT'&&![].some.call(e.options,function(o){return o.value===String(v);}))return;e.value=v;e.dispatchEvent(new Event('change',{bubbles:true}));};
+set('formato',p.formato);set('qualidade',p.qualidade);set('min',p.min);set('qtd',p.qtd);}catch(_){}})();
+</script>'''
     pagina = pagina.replace("</body>", script_sessao.replace("__NONCE__", g.nonce) + "\n</body>", 1)
     return Response(pagina, mimetype="text/html")
 
@@ -7734,27 +7816,48 @@ def _historico_ler(user_id):
     return itens
 
 
-def _drive_contar(user_id):
-    """Quantos clipes a pessoa tem na pasta do Drive (guardado 60 s para não consultar o Google a cada atualização)."""
+def _drive_resumo(user_id):
+    """Vídeos, tamanho e cota do Drive da pessoa (guardado 60 s para não consultar o Google a cada atualização)."""
     agora = time.time()
     c = _DRIVE_CONTAGEM.get(user_id)
     if c and agora - c[0] < 60:
         return c[1]
-    n = None
+    r = None
     try:
         from urllib.parse import urlencode
         access = _google_drive_token_usuario(user_id)
         pasta = _google_drive_pasta(access)
         url = "https://www.googleapis.com/drive/v3/files?" + urlencode({
             "q": "'%s' in parents and mimeType='video/mp4' and trashed=false" % pasta,
-            "spaces": "drive", "pageSize": "1000", "fields": "files(id)"})
-        n = len(_google_drive_json(access, "GET", url).get("files") or [])
+            "spaces": "drive", "pageSize": "1000", "fields": "files(id,name,size)"})
+        arquivos = _google_drive_json(access, "GET", url).get("files") or []
+        por, total = {}, 0
+        for a in arquivos:
+            tam = int(a.get("size") or 0)
+            total += tam
+            cl = _classificar_clipe(a.get("name") or "")
+            chave = (cl["plataforma"] or "outros", cl["canal"])
+            e = por.setdefault(chave, {"plataforma": chave[0], "canal": chave[1], "videos": 0, "bytes": 0})
+            e["videos"] += 1
+            e["bytes"] += tam
+        quota = {}
+        try:
+            q = _google_drive_json(access, "GET", "https://www.googleapis.com/drive/v3/about?fields=storageQuota").get("storageQuota") or {}
+            quota = {"usado": int(q.get("usage") or 0), "limite": int(q.get("limit") or 0)}
+        except Exception:
+            pass
+        r = {"videos": len(arquivos), "bytes": total, "quota": quota, "canais": sorted(por.values(), key=lambda e: -e["bytes"])}
     except Exception:
-        log.warning("Contagem do Drive indisponível")
+        log.warning("Resumo do Drive indisponível")
     if len(_DRIVE_CONTAGEM) > 500:
         _DRIVE_CONTAGEM.clear()
-    _DRIVE_CONTAGEM[user_id] = (agora, n)
-    return n
+    _DRIVE_CONTAGEM[user_id] = (agora, r)
+    return r
+
+
+def _drive_contar(user_id):
+    r = _drive_resumo(user_id)
+    return r["videos"] if r else None
 
 
 @app.route("/painel")
@@ -7789,6 +7892,326 @@ def api_painel():
         recentes.append({k: h.get(k) for k in ("job", "plataforma", "canal", "modo", "inicio", "duracao_s", "clipes", "drive", "resultado")})
     return jsonify({"autenticado": True, "clipes_gerados": gerados, "no_drive": _drive_contar(uid),
                     "capturas": capturas, "historico": andamento + recentes})
+
+
+# ============================== PÁGINAS EXTRAS: ESTATÍSTICAS, CONFIGURAÇÕES, EDITOR, ARMAZENAMENTO ==============================
+_CSS_BASE = r'''
+:root{color-scheme:dark;--bg:#0f1117;--surf:#171a23;--borda:#272b38;--texto:#eef0f6;--mut:#8f96a8;--acc:#8b5cf6;--ok:#58e879;--erro:#f0b4a8}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--texto);font:15px/1.5 system-ui,-apple-system,Segoe UI,Roboto,sans-serif}
+.topo{display:flex;gap:4px;align-items:center;flex-wrap:wrap;padding:10px 14px;border-bottom:1px solid var(--borda);background:var(--surf);position:sticky;top:0;z-index:5}
+.topo a{color:var(--mut);text-decoration:none;padding:9px 12px;border-radius:10px;font-weight:600;font-size:.86rem}
+.topo a.at,.topo a:hover{color:var(--texto);background:#232838}.topo strong{margin-right:8px}
+main{max-width:980px;margin:0 auto;padding:20px 16px calc(40px + env(safe-area-inset-bottom,0px))}
+h1{font-size:1.5rem;margin:0 0 4px}.sub{color:var(--mut);margin:0 0 18px}
+.cartao{background:var(--surf);border:1px solid var(--borda);border-radius:16px;padding:16px;margin-bottom:14px}
+.cartao span.t{display:block;color:var(--mut);font-size:.74rem;font-weight:700;letter-spacing:.05em}.cartao strong.n{display:block;margin-top:8px;font-size:1.5rem}
+label{display:block;color:var(--mut);font-size:.8rem;font-weight:600;margin:12px 0 6px}
+input,select,textarea{width:100%;min-height:46px;padding:10px 12px;border-radius:12px;border:1px solid var(--borda);background:#0f121a;color:var(--texto);font:inherit;font-size:16px}
+input[type=range]{padding:0;min-height:32px;accent-color:var(--acc)}
+button,.btn{min-height:48px;padding:10px 18px;border:0;border-radius:12px;background:var(--acc);color:#fff;font:inherit;font-weight:700;cursor:pointer;text-decoration:none;display:inline-flex;align-items:center;justify-content:center}
+button.sec,.btn.sec{background:transparent;border:1px solid var(--borda);color:var(--texto)}button:disabled{opacity:.5;cursor:wait}
+.grade{display:grid;gap:12px;grid-template-columns:repeat(auto-fit,minmax(min(100%,200px),1fr))}
+.msg{min-height:1.4em;margin-top:10px;font-size:.86rem;color:var(--mut)}.msg.ok{color:var(--ok)}.msg.erro{color:var(--erro)}
+table{width:100%;border-collapse:collapse;font-size:.86rem}th,td{padding:10px 12px;text-align:left;border-bottom:1px solid var(--borda);white-space:nowrap}th{color:var(--mut);font-size:.74rem}
+.rolar{overflow-x:auto}video{width:100%;max-height:60vh;background:#000;border-radius:12px}
+'''
+
+
+def _pagina_simples(ativo, titulo, corpo, script="", css=""):
+    g.nonce = secrets.token_urlsafe(16)
+    links = [("/", "Clipar"), ("/lives", "Lives"), ("/biblioteca", "Biblioteca"), ("/painel", "Painel"),
+             ("/estatisticas", "Canais"), ("/configuracoes", "Configurações")]
+    menu = "".join('<a href="%s"%s>%s</a>' % (h, ' class="at" aria-current="page"' if h == ativo else "", t) for h, t in links)
+    html = ('<!doctype html><html lang="pt-BR"><head><meta charset="utf-8">'
+            '<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">'
+            '<meta name="robots" content="noindex"><title>%s · Clipador</title><style nonce="%s">%s%s</style></head>'
+            '<body><nav class="topo"><strong>CLIPADOR</strong>%s</nav><main>%s</main><script nonce="%s">%s</script></body></html>'
+            % (escape(titulo), g.nonce, _CSS_BASE, css, menu, corpo, g.nonce, script))
+    return Response(html, mimetype="text/html")
+
+
+def _gravar_json_atomico(caminho, obj):
+    tmp = caminho + ".tmp"
+    try:
+        with open(tmp, "w", encoding="utf-8") as f:
+            json.dump(obj, f, ensure_ascii=False)
+        os.replace(tmp, caminho)
+    except OSError:
+        log.exception("Falha ao gravar %s", caminho)
+
+
+# ---------- estatísticas dos canais (amostragem a cada CLIPADOR_STATS_CANAIS_MIN minutos; 0 desliga) ----------
+ARQ_CANAIS = os.path.join(DADOS, "canais_stats.json")
+STATS_CANAIS_MIN = _env_int("CLIPADOR_STATS_CANAIS_MIN", 5)
+_CANAIS_STATS = {}
+_CANAIS_LOCK = threading.Lock()
+
+
+def _canais_carregar():
+    try:
+        with open(ARQ_CANAIS, encoding="utf-8") as f:
+            bruto = json.load(f)
+        if isinstance(bruto, dict):
+            _CANAIS_STATS.update(bruto)
+    except (OSError, ValueError):
+        pass
+
+
+def _canais_registrar(lista):
+    dia = _dia_hoje()
+    with _CANAIS_LOCK:
+        for it in lista:
+            if it.get("status") not in ("online", "offline"):
+                continue
+            d = _CANAIS_STATS.setdefault(it["canal"], {"nome": it["nome"], "dias": {}})
+            d["nome"] = it["nome"]
+            x = d["dias"].setdefault(dia, {"amostras": 0, "online": 0, "pico": 0, "soma": 0, "com_publico": 0})
+            x["amostras"] += 1
+            if it["status"] == "online":
+                x["online"] += 1
+                v = it.get("viewers")
+                if isinstance(v, (int, float)):
+                    x["pico"] = max(x["pico"], int(v))
+                    x["soma"] += int(v)
+                    x["com_publico"] += 1
+            for velho in sorted(d["dias"])[:-30]:
+                del d["dias"][velho]
+        copia = json.loads(json.dumps(_CANAIS_STATS))
+    _gravar_json_atomico(ARQ_CANAIS, copia)
+
+
+def _loop_stats_canais():
+    if STATS_CANAIS_MIN <= 0:
+        return
+    time.sleep(45)
+    while True:
+        try:
+            if _LIVES_REFRESH.acquire(blocking=False):
+                try:
+                    _atualizar_lives()
+                finally:
+                    _LIVES_REFRESH.release()
+            with _LIVES_LOCK:
+                dados = list(_LIVES_CACHE["dados"] or [])
+            if dados:
+                _canais_registrar(dados)
+        except Exception:
+            log.exception("falha na amostragem dos canais")
+        time.sleep(max(1, STATS_CANAIS_MIN) * 60)
+
+
+@app.route("/api/estatisticas/canais")
+@limitar("stats_canais", 30)
+def api_stats_canais():
+    passo = max(1, STATS_CANAIS_MIN)
+    saida = []
+    with _CANAIS_LOCK:
+        for canal, d in _CANAIS_STATS.items():
+            am = on = soma = cp = pico = 0
+            for x in d.get("dias", {}).values():
+                am += x["amostras"]; on += x["online"]; soma += x["soma"]; cp += x["com_publico"]; pico = max(pico, x["pico"])
+            if am:
+                saida.append({"canal": canal, "nome": d.get("nome") or canal, "media": round(soma / cp) if cp else 0,
+                              "pico": pico, "horas": round(on * passo / 60, 1), "presenca": round(100 * on / am)})
+    saida.sort(key=lambda e: (-e["media"], -e["horas"]))
+    return jsonify({"canais": saida, "intervalo_min": passo, "ativo": STATS_CANAIS_MIN > 0})
+
+
+@app.route("/estatisticas")
+def pagina_stats_canais():
+    corpo = '''<h1>Estatísticas dos canais</h1><p class="sub">Espectadores, tempo ao vivo e ranking dos últimos 30 dias (coletado a cada poucos minutos).</p>
+<div class="grade" id="resumo"></div><div class="cartao rolar"><table><thead><tr><th>#</th><th>Canal</th><th>Média de espectadores</th><th>Pico</th><th>Tempo ao vivo</th><th>Presença</th></tr></thead><tbody id="linhas"></tbody></table><p class="msg" id="msg">Carregando...</p></div>'''
+    script = r'''(async function(){const $=i=>document.getElementById(i);
+function card(t,v){const c=document.createElement('div');c.className='cartao';const a=document.createElement('span');a.className='t';a.textContent=t;const b=document.createElement('strong');b.className='n';b.textContent=v;c.append(a,b);$('resumo').appendChild(c);}
+try{const r=await fetch('/api/estatisticas/canais',{cache:'no-store'});const d=await r.json();const L=d.canais||[];
+if(!L.length){$('msg').textContent=d.ativo?'Ainda sem dados: a coleta começou agora. Volte em alguns minutos.':'A coleta de estatísticas está desligada neste servidor.';return;}
+$('msg').textContent='';const tb=$('linhas');
+L.forEach(function(c,i){const tr=document.createElement('tr');[String(i+1),c.nome,String(c.media),String(c.pico),c.horas+' h',c.presenca+'%'].forEach(function(t){const td=document.createElement('td');td.textContent=t;tr.appendChild(td);});tb.appendChild(tr);});
+const pico=L.slice().sort((a,b)=>b.pico-a.pico)[0],tempo=L.slice().sort((a,b)=>b.horas-a.horas)[0];
+card('MELHOR MÉDIA',L[0].nome+' · '+L[0].media);card('MAIOR PICO',pico.nome+' · '+pico.pico);card('MAIS TEMPO AO VIVO',tempo.nome+' · '+tempo.horas+' h');
+}catch(_){$('msg').textContent='Não foi possível carregar as estatísticas.';}})();'''
+    return _pagina_simples("/estatisticas", "Estatísticas dos canais", corpo, script)
+
+
+# ---------- perfil e preferências por usuário ----------
+ARQ_PREFS = os.path.join(DADOS, "preferencias.json")
+_PREFS_LOCK = threading.Lock()
+PREFS_PADRAO = {"formato": "original", "qualidade": "normal", "min": 5, "qtd": 5}
+
+
+def _prefs_validar(d):
+    if not isinstance(d, dict):
+        return None
+    try:
+        mi, qt = int(d.get("min")), int(d.get("qtd"))
+    except (TypeError, ValueError):
+        return None
+    if d.get("formato") not in ("original", "vertical_blur", "vertical_webcam") or d.get("qualidade") not in ("normal", "alta", "maxima"):
+        return None
+    return {"formato": d["formato"], "qualidade": d["qualidade"], "min": max(1, min(mi, MAX_CAPTURA_MIN)), "qtd": max(1, min(qt, 15))}
+
+
+def _prefs_todas():
+    try:
+        with open(ARQ_PREFS, encoding="utf-8") as f:
+            r = json.load(f)
+        return r if isinstance(r, dict) else {}
+    except (OSError, ValueError):
+        return {}
+
+
+@app.route("/api/preferencias", methods=["GET", "POST"])
+@limitar("prefs", 30)
+def api_preferencias():
+    usuario = _auth_usuario_atual()
+    if not usuario:
+        return jsonify({"autenticado": False}), 401
+    uid = str(usuario["id"])
+    if request.method == "POST":
+        novas = _prefs_validar(request.get_json(silent=True)) if request.is_json else None
+        if not novas:
+            return jsonify({"erro": "Valores inválidos."}), 400
+        with _PREFS_LOCK:
+            todas = _prefs_todas()
+            todas[uid] = novas
+            _gravar_json_atomico(ARQ_PREFS, todas)
+        return jsonify({"ok": True, "preferencias": novas})
+    with _PREFS_LOCK:
+        p = _prefs_todas().get(uid)
+    return jsonify({"autenticado": True, "preferencias": _prefs_validar(p) or dict(PREFS_PADRAO), "max_min": MAX_CAPTURA_MIN})
+
+
+@app.route("/configuracoes")
+def pagina_configuracoes():
+    corpo = '''<h1>Perfil e configurações</h1><p class="sub" id="conta">Carregando...</p>
+<div class="cartao" id="form" hidden>
+<label for="c-formato">Formato padrão do vídeo</label><select id="c-formato"><option value="original">Horizontal</option><option value="vertical_blur">Vertical (desfocado)</option><option value="vertical_webcam">Vertical com webcam</option></select>
+<label for="c-qualidade">Qualidade</label><select id="c-qualidade"><option value="normal">Normal (mais rápido)</option><option value="alta">Alta</option><option value="maxima">Máxima (mais lento)</option></select>
+<label for="c-min">Minutos de captura ao vivo</label><input id="c-min" type="number" inputmode="numeric" min="1" max="__MAXMIN__">
+<label for="c-qtd">Clipes por análise de melhores momentos</label><input id="c-qtd" type="number" inputmode="numeric" min="1" max="15">
+<p class="msg" id="c-msg"></p><button type="button" id="c-salvar">Salvar preferências</button></div>
+<div class="cartao"><a class="btn sec" href="/conta">Minha conta</a> <a class="btn sec" href="/google/drive/connect">Reconectar Google Drive</a></div>'''.replace("__MAXMIN__", str(MAX_CAPTURA_MIN))
+    script = r'''(async function(){const $=i=>document.getElementById(i);
+try{const me=await (await fetch('/api/auth/me',{credentials:'same-origin',cache:'no-store'})).json();
+if(!me.autenticado){$('conta').textContent='Entre na conta para guardar suas preferências.';const a=document.createElement('a');a.className='btn';a.href='/conta?proxima=/configuracoes';a.textContent='Entrar na conta';$('conta').after(a);return;}
+$('conta').textContent='Conectado como '+(me.email||'usuário');
+const d=await (await fetch('/api/preferencias',{credentials:'same-origin',cache:'no-store'})).json();const p=d.preferencias;
+$('c-formato').value=p.formato;$('c-qualidade').value=p.qualidade;$('c-min').value=p.min;$('c-qtd').value=p.qtd;$('form').hidden=false;
+$('c-salvar').addEventListener('click',async function(){const m=$('c-msg');m.className='msg';m.textContent='Salvando...';
+try{const r=await fetch('/api/preferencias',{method:'POST',credentials:'same-origin',headers:{'Content-Type':'application/json'},body:JSON.stringify({formato:$('c-formato').value,qualidade:$('c-qualidade').value,min:$('c-min').value,qtd:$('c-qtd').value})});
+const j=await r.json();if(!r.ok)throw new Error(j.erro||'Falha');$('c-min').value=j.preferencias.min;$('c-qtd').value=j.preferencias.qtd;m.className='msg ok';m.textContent='Preferências salvas ✓';}
+catch(e){m.className='msg erro';m.textContent=e.message||'Não foi possível salvar.';}});
+}catch(_){$('conta').textContent='Não foi possível carregar suas configurações.';}})();'''
+    return _pagina_simples("/configuracoes", "Configurações", corpo, script)
+
+
+# ---------- armazenamento ----------
+@app.route("/api/armazenamento")
+@limitar("armazenamento", 20)
+def api_armazenamento():
+    usuario = _auth_usuario_atual()
+    if not usuario:
+        return jsonify({"autenticado": False}), 401
+    uid = usuario["id"]
+    with JOBS_LOCK:
+        temporarios = sum(int(j.get("clipes") or 0) for j in JOBS.values() if j.get("user_id") == uid)
+    return jsonify({"autenticado": True, "drive": _drive_resumo(uid), "temporarios": temporarios,
+                    "validade_min": VALIDADE_S // 60})
+
+
+# ---------- editor de clipes (corte, enquadramento vertical e presets de publicação) ----------
+@app.route("/editar/<job_id>/<int:n>")
+def pagina_editar(job_id, n):
+    if not RE_JOB_ID.match(job_id) or not _arquivo_do_clipe(job_id, n):
+        return "Clipe não encontrado (os arquivos expiram depois de %d minutos)." % (VALIDADE_S // 60), 404
+    corpo = '''<h1>Editor do clipe __N__</h1><p class="sub">Ajuste início, fim e enquadramento. O original não é alterado.</p>
+<div class="cartao"><video id="v" controls playsinline preload="metadata" src="/ver/__JOB__/__N__"></video>
+<div class="grade"><div><label for="ini">Início: <b id="ti">0:00</b></label><input id="ini" type="range" min="0" max="60" step="0.1" value="0"></div>
+<div><label for="fim">Fim: <b id="tf">0:00</b></label><input id="fim" type="range" min="0" max="60" step="0.1" value="60"></div></div>
+<div class="grade"><button type="button" class="sec" id="b-ini">Início = agora</button><button type="button" class="sec" id="b-fim">Fim = agora</button><button type="button" class="sec" id="b-prev">Ver trecho</button></div></div>
+<div class="cartao"><label for="dest">Preparar para</label><select id="dest"><option value="">Download comum</option><option value="tiktok">TikTok</option><option value="shorts">YouTube Shorts</option><option value="reels">Instagram Reels</option></select>
+<label for="enq">Enquadramento</label><select id="enq"><option value="original">Original (sem recorte)</option><option value="centro">Vertical 9:16 (recorte)</option><option value="blur">Vertical 9:16 (fundo desfocado)</option></select>
+<label for="pos">Posição do recorte (esquerda ↔ direita)</label><input id="pos" type="range" min="0" max="100" value="50"></div>
+<div class="cartao" id="pub" hidden><label for="leg">Legenda sugerida</label><textarea id="leg" rows="3"></textarea>
+<div class="grade"><button type="button" class="sec" id="copiar">Copiar legenda</button><a class="btn sec" id="abrir" target="_blank" rel="noopener">Abrir site para postar</a></div>
+<p class="msg">Envie o vídeo baixado pelo app ou site da plataforma. Clipes de até 60 s servem em todas.</p></div>
+<button type="button" id="gerar">Gerar e baixar</button><p class="msg" id="msg"></p>'''.replace("__JOB__", job_id).replace("__N__", str(n))
+    script = r'''(function(){const $=i=>document.getElementById(i),v=$('v'),ini=$('ini'),fim=$('fim');
+const T=s=>{s=Math.max(0,+s||0);return Math.floor(s/60)+':'+String(Math.floor(s%60)).padStart(2,'0')+'.'+Math.floor((s%1)*10);};
+function rot(){$('ti').textContent=T(ini.value);$('tf').textContent=T(fim.value);}
+v.addEventListener('loadedmetadata',function(){const d=Math.floor(v.duration*10)/10||60;ini.max=fim.max=d;ini.value=0;fim.value=d;rot();});
+ini.addEventListener('input',function(){if(+ini.value>+fim.value-1)ini.value=Math.max(0,fim.value-1);v.currentTime=+ini.value;rot();});
+fim.addEventListener('input',function(){if(+fim.value<+ini.value+1)fim.value=Math.min(fim.max,+ini.value+1);v.currentTime=Math.max(0,fim.value-1);rot();});
+$('b-ini').addEventListener('click',function(){ini.value=Math.min(v.currentTime,fim.value-1);rot();});
+$('b-fim').addEventListener('click',function(){fim.value=Math.max(v.currentTime,+ini.value+1);rot();});
+$('b-prev').addEventListener('click',function(){v.currentTime=+ini.value;v.play();});
+v.addEventListener('timeupdate',function(){if(!v.paused&&v.currentTime>=+fim.value)v.pause();});
+const SITES={tiktok:'https://www.tiktok.com/upload',shorts:'https://studio.youtube.com/',reels:'https://www.instagram.com/'};
+const TAGS={tiktok:'🔥 Melhor momento da live! #kick #clips #fyp',shorts:'🔥 Melhor momento da live! #shorts #kick #clips',reels:'🔥 Melhor momento da live! #reels #kick #clips'};
+$('dest').addEventListener('change',function(){const d=$('dest').value;$('pub').hidden=!d;if(d){if($('enq').value==='original')$('enq').value='blur';if(!$('leg').value||Object.values(TAGS).includes($('leg').value))$('leg').value=TAGS[d];$('abrir').href=SITES[d];}});
+$('copiar').addEventListener('click',async function(){try{await navigator.clipboard.writeText($('leg').value);$('copiar').textContent='Copiado ✓';}catch(_){$('leg').select();}});
+$('gerar').addEventListener('click',async function(){const m=$('msg'),b=$('gerar');m.className='msg';
+const dur=fim.value-ini.value;if($('dest').value&&dur>60){m.textContent='Dica: acima de 60 s alguns formatos podem recusar o vídeo.';}else{m.textContent='';}
+b.disabled=true;b.textContent='Gerando... aguarde';
+try{const r=await fetch('/api/editar/__JOB__/__N__',{method:'POST',credentials:'same-origin',headers:{'Content-Type':'application/json'},body:JSON.stringify({inicio:+ini.value,fim:+fim.value,enquadramento:$('enq').value,posicao:$('pos').value/100})});
+if(!r.ok){let e='Não foi possível gerar o vídeo.';try{e=(await r.json()).erro||e;}catch(_){}throw new Error(e);}
+const blob=await r.blob();const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download='clipe___N___editado.mp4';document.body.appendChild(a);a.click();a.remove();setTimeout(function(){URL.revokeObjectURL(a.href);},60000);
+m.className='msg ok';m.textContent='Pronto! O download começou.';}
+catch(e){m.className='msg erro';m.textContent=e.message;}finally{b.disabled=false;b.textContent='Gerar e baixar';}});
+})();'''.replace("__JOB__", job_id).replace("__N__", str(n))
+    return _pagina_simples("", "Editor de clipe", corpo, script)
+
+
+@app.route("/api/editar/<job_id>/<int:n>", methods=["POST"])
+@limitar("editar", 6)
+def api_editar(job_id, n):
+    arq = _arquivo_do_clipe(job_id, n) if RE_JOB_ID.match(job_id) else ""
+    if not arq:
+        return jsonify({"erro": "Clipe não encontrado (pode ter expirado)."}), 404
+    d = request.get_json(silent=True)
+    d = d if isinstance(d, dict) else {}
+    try:
+        ini, fim, pos = float(d.get("inicio", 0)), float(d.get("fim", 0)), float(d.get("posicao", 0.5))
+    except (TypeError, ValueError):
+        return jsonify({"erro": "Valores inválidos."}), 400
+    enq = d.get("enquadramento")
+    if enq not in ("original", "centro", "blur") or not all(math.isfinite(x) for x in (ini, fim, pos)):
+        return jsonify({"erro": "Valores inválidos."}), 400
+    dur = fim - ini
+    if ini < 0 or dur < 1 or dur > 180:
+        return jsonify({"erro": "Escolha um trecho de 1 a 180 segundos."}), 400
+    pos = min(1.0, max(0.0, pos))
+    cmd = ["ffmpeg", "-nostdin", "-y", "-loglevel", "error", "-ss", "%.3f" % ini, "-i", arq, "-t", "%.3f" % dur]
+    if enq == "centro":
+        cmd += ["-vf", "scale=1080:1920:force_original_aspect_ratio=increase,crop=1080:1920:(iw-1080)*%.4f:(ih-1920)/2,setsar=1" % pos]
+    elif enq == "blur":
+        cmd += ["-filter_complex",
+                "split[a][b];[a]scale=270:480:force_original_aspect_ratio=increase,crop=270:480,boxblur=6:2,scale=1080:1920[bg];"
+                "[b]scale=1080:1920:force_original_aspect_ratio=decrease[fg];[bg][fg]overlay=(W-w)/2:(H-h)/2,setsar=1"]
+    fd, saida = tempfile.mkstemp(suffix=".mp4", dir=BASE)
+    os.close(fd)
+    cmd += ["-c:v", "libx264", "-preset", "veryfast", "-crf", "23", "-pix_fmt", "yuv420p",
+            "-c:a", "aac", "-b:a", "128k", "-movflags", "+faststart", saida]
+    if not VAGAS_VERTICAL.acquire(timeout=90):
+        _remover_arquivo(saida)
+        return jsonify({"erro": "O servidor está ocupado com outras conversões. Tente de novo em instantes."}), 503
+    try:
+        r = subprocess.run(cmd, capture_output=True, timeout=240)
+        if r.returncode != 0 or not os.path.getsize(saida):
+            raise RuntimeError(r.stderr[-300:].decode("utf-8", "replace"))
+    except Exception:
+        log.exception("Falha ao editar o clipe %s/%s", job_id[:6], n)
+        _remover_arquivo(saida)
+        return jsonify({"erro": "Não foi possível gerar o vídeo com esses ajustes."}), 500
+    finally:
+        VAGAS_VERTICAL.release()
+    resp = Response(_enviar_e_apagar(saida), mimetype="video/mp4")
+    resp.headers["Content-Length"] = str(os.path.getsize(saida))
+    resp.headers["Content-Disposition"] = 'attachment; filename="clipe_%d_editado.mp4"' % n
+    return resp
+
+
+_canais_carregar()
 
 
 @app.route("/status/<job_id>")
@@ -7936,6 +8359,7 @@ def baixar_zip(job_id):
 limpar_antigos()
 threading.Thread(target=_loop_limpeza, daemon=True).start()
 threading.Thread(target=_loop_vigia_previews, daemon=True).start()
+threading.Thread(target=_loop_stats_canais, daemon=True).start()
 
 
 if __name__ == "__main__":
