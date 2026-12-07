@@ -34,6 +34,7 @@ Variáveis novas de segurança:
                               senão os feedbacks somem quando o servidor reinicia. Sem definir, usa CLIPADOR_DIR.
 """
 import base64
+import collections
 import contextlib
 import functools
 import hashlib
@@ -1527,17 +1528,17 @@ HTML = r"""
     --texto: #eef2f8;
     --mutado: #94a1b6;
     --erro: #ff8091;
-    --verde: #56f26f;
-    --verde-2: #92f9a2;
-    --verde-esc: #1f9f47;
-    --acc-ink: #05120a;
-    --acc-soft: rgba(86, 242, 111, .12);
-    --acc-glow: rgba(86, 242, 111, .16);
-    --grad: linear-gradient(180deg, #68f880, #44e061);
+    --verde: #3fd0c4;
+    --verde-2: #7fe3da;
+    --verde-esc: #1a8f86;
+    --acc-ink: #04141a;
+    --acc-soft: rgba(63, 208, 196, .12);
+    --acc-glow: transparent;
+    --grad: #3fd0c4;
     --grad-titulo: linear-gradient(var(--texto), var(--texto));
     --live: #ff4d5e;
     --fonte: Figtree, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
-    --display: "Bricolage Grotesque", Figtree, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Arial, sans-serif;
+    --display: Figtree, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Arial, sans-serif;
     --lateral: 258px;
   }
 
@@ -1547,12 +1548,12 @@ HTML = r"""
     margin: 0; min-height: 100vh;
     font-family: var(--fonte); font-size: 16px; color: var(--texto); line-height: 1.5;
     -webkit-font-smoothing: antialiased; text-rendering: optimizeLegibility;
-    background: radial-gradient(900px 520px at 0% -12%, var(--acc-glow), transparent 62%), var(--bg);
+    background: var(--bg);
   }
   /* imagem de fundo bem discreta (a opacidade controla o quanto aparece) */
   body::before {
     content: ''; position: fixed; inset: 0; z-index: -1; pointer-events: none;
-    background: url('/fundo.jpg') center / cover no-repeat; opacity: .07;
+    background: none; opacity: 0;
   }
   .oculto { display: none; }
   button { font: inherit; }
@@ -1634,6 +1635,17 @@ HTML = r"""
   }
   .dica { margin: 8px 0 0; font-size: .8rem; color: var(--mutado); line-height: 1.55; }
 
+  .clipador-dicas { display:flex; flex-wrap:wrap; gap:7px; margin:10px 0 2px; }
+  .clipador-dicas span { padding:6px 9px; border:1px solid var(--borda); border-radius:99px; color:var(--mutado); font-size:.72rem; }
+  .progresso-meta { display:flex; justify-content:space-between; gap:12px; margin-top:7px; color:var(--mutado); font-size:.75rem; }
+  .progresso-meta strong { color:var(--verde-2); font-variant-numeric:tabular-nums; }
+  .drive-progresso { margin-top:9px; color:var(--mutado); font-size:.78rem; line-height:1.45; }
+  .lives-cabecalho { display:flex; align-items:flex-end; justify-content:space-between; gap:12px; margin-bottom:14px; }
+  .lives-cabecalho .lives-titulo { margin:0; }
+  .lives-legenda { margin:5px 0 0; color:var(--mutado); font-size:.8rem; }
+  .lives-contador { flex:none; color:var(--verde-2); border:1px solid var(--borda); border-radius:99px; padding:6px 10px; font-size:.73rem; }
+  @media(max-width:520px) { .lives-cabecalho { align-items:flex-start; flex-direction:column; } }
+
   .fmt-linha { display: flex; gap: 12px; align-items: center; }
   .fmt-linha .dica { margin: 0; }
   .linha-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
@@ -1679,7 +1691,7 @@ HTML = r"""
   .rotulo[data-estado="erro"]::before { background: var(--erro); }
   .progresso { height: 6px; border-radius: 99px; background: rgba(160, 182, 214, .14); overflow: hidden; }
   .progresso span { display: block; height: 100%; width: 0; border-radius: 99px; background: var(--verde); transition: width .3s ease; }
-  .progresso[data-estado="trabalhando"] span { width: 38%; animation: corre 1.4s ease-in-out infinite; }
+  .progresso[data-estado="trabalhando"] span { width: var(--progresso-real, 8%); animation:none; }
   .progresso[data-estado="fim"] span { width: 100%; }
   .progresso[data-estado="erro"] span { width: 100%; background: var(--erro); }
   @keyframes corre { 0% { transform: translateX(-110%); } 100% { transform: translateX(290%); } }
@@ -1831,7 +1843,7 @@ HTML = r"""
   /* ---------- rodapé, modal, aviso ---------- */
   .aviso { color: #7f8ca1; font-size: .8rem; text-align: center; margin: 26px 0 0; line-height: 1.5; }
   .rodape { text-align: center; margin: 8px 0 0; }
-  .link { display: inline-block; background: none; border: 0; padding: 6px; color: var(--mutado); font-size: .8rem; text-decoration: underline; text-underline-offset: 3px; cursor: pointer; }
+  .link { background: none; border: 0; padding: 6px; color: var(--mutado); font-size: .8rem; text-decoration: underline; text-underline-offset: 3px; cursor: pointer; }
   .link:hover { color: var(--texto); }
   .modal-fundo { position: fixed; inset: 0; background: rgba(4, 6, 10, .74); z-index: 150; display: none; align-items: center; justify-content: center; padding: 16px; }
   .modal { background: var(--surface); border: 1px solid var(--borda-forte); border-radius: 20px; max-width: 480px; width: 100%; max-height: 80vh; overflow-y: auto; padding: 22px; box-shadow: 0 30px 80px rgba(0, 0, 0, .55); }
@@ -1981,7 +1993,7 @@ HTML = r"""
       radial-gradient(900px 520px at 100% 0%, var(--acc-glow-2), transparent 60%);
   }
   body::before { opacity: .15; }
-  :root { --acc-glow-2: rgba(86, 242, 111, .07); }
+  :root { --acc-glow-2: transparent; }
   body.modo-tiktok {
     background:
       radial-gradient(1000px 560px at 0% -14%, rgba(37, 244, 238, .16), transparent 62%),
@@ -2055,6 +2067,56 @@ HTML = r"""
   .btn-drive { display: inline-block; padding: 13px 22px; border-radius: 13px; background: var(--grad); color: var(--acc-ink); font-family: var(--display); font-weight: 700; text-decoration: none; box-shadow: 0 10px 28px var(--acc-glow); }
   .btn-drive:hover { filter: brightness(1.07); }
   .aviso { padding-top: 22px; border-top: 1px solid var(--borda); }
+
+  /* Menu mobile: gaveta realmente visível e acima do conteúdo (iOS/Android). */
+  @media (max-width: 899px) {
+    .topbar { position: sticky; top: 0; z-index: 2000; isolation: isolate; }
+    .topbar-inner { position: relative; z-index: 2001; }
+    .menu-toggle { display: inline-flex !important; position: relative; z-index: 2004; min-width: 46px; min-height: 46px; touch-action: manipulation; }
+    .menu-site {
+      display: none; position: fixed !important;
+      top: calc(70px + env(safe-area-inset-top)); bottom: 0; left: 0;
+      z-index: 2003 !important; width: min(78vw, 320px); max-width: calc(100vw - 56px);
+      height: auto; box-sizing: border-box; overflow-x: hidden; overflow-y: auto;
+      overscroll-behavior: contain; -webkit-overflow-scrolling: touch;
+      padding: 14px 12px max(24px, env(safe-area-inset-bottom));
+      align-content: start; gap: 6px; background: var(--surface);
+      border-right: 1px solid var(--borda); box-shadow: 18px 0 48px rgba(0,0,0,.55);
+    }
+    .menu-site.aberto { display: grid !important; visibility: visible !important; opacity: 1 !important; transform: none; }
+    body.menu-aberto::after { content: ""; position: fixed; inset: 0; z-index: 1998; background: rgba(4,6,10,.68); }
+    .menu-link { min-height: 52px; font-size: 1rem; }
+  }
+  /* ---------- celular: navegação inferior, toques maiores, vídeos e clipes ---------- */
+  .bottom-nav { display: none; }
+  @media (max-width: 899px) {
+    body { padding-bottom: calc(76px + env(safe-area-inset-bottom, 0px)); }
+    .bottom-nav {
+      display: grid; grid-template-columns: repeat(5, 1fr); position: fixed; left: 0; right: 0; bottom: 0; z-index: 1500;
+      padding: 6px 6px calc(6px + env(safe-area-inset-bottom, 0px)); background: var(--surface);
+      border-top: 1px solid var(--borda); box-shadow: 0 -10px 30px rgba(0,0,0,.35);
+    }
+    .bn-item {
+      display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px; min-height: 54px;
+      border: 0; border-radius: 12px; background: transparent; color: var(--mutado); text-decoration: none; font: inherit; cursor: pointer;
+    }
+    .bn-item span { line-height: 0; } .menu-icon svg { display: block; }
+    .bn-item small { font-size: .68rem; font-weight: 650; }
+    .bn-item[aria-current="page"] { color: var(--texto); background: var(--acc-soft); }
+    .bn-item[aria-current="page"] span { color: var(--verde); }
+    a, button, select, summary, label { -webkit-tap-highlight-color: transparent; touch-action: manipulation; }
+    input:not([type=checkbox]):not([type=radio]), select, textarea { font-size: 16px !important; min-height: 48px; }
+    .btn-mini, .btn-drive, .drive-excluir { min-height: 48px; }
+    .clipe-acoes { display: grid !important; grid-template-columns: 1fr 1fr; gap: 8px; }
+    .clipe-acoes .btn-mini { flex: none; width: 100%; font-size: .86rem; }
+    .clipe-video, .drive-player, #tiktok-live-video { width: 100%; max-height: 62vh; border-radius: 12px; }
+    .modal { max-width: calc(100vw - 24px); }
+  }
+  @media (max-width: 380px) {
+    .topbar-inner { gap: 8px; padding-left: 12px; padding-right: 12px; }
+    .brand-copy strong { font-size: .95rem; }
+    .menu-site { width: min(84vw, 310px); }
+  }
 </style>
 </head>
 <body class="modo-kick">
@@ -2069,47 +2131,36 @@ HTML = r"""
         <span></span><span></span><span></span>
       </button>
       <nav class="menu-site" id="menu-site" aria-label="Menu principal">
-        <div class="menu-caption">Menu principal</div>
-        <a href="/" class="menu-link" aria-current="page"><span class="menu-icon" aria-hidden="true">⌂</span><span>Visão geral</span></a>
-        <div class="menu-caption">Trocar plataforma</div>
+        <a href="/" class="menu-link" aria-current="page"><span class="menu-icon" aria-hidden="true"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 11l9-8 9 8"/><path d="M5 10v10h14V10"/></svg></span><span>Visão geral</span></a>
         <button type="button" class="menu-link" id="menu-clipar-kick" aria-current="page"><span class="menu-brand-logo kick" aria-hidden="true">K</span><span>Clipar Kick</span></button>
         <button type="button" class="menu-link" id="menu-clipar-tiktok"><span class="menu-brand-logo tiktok" aria-hidden="true">♪</span><span>Clipar TikTok</span></button>
-        <a href="/lives" class="menu-link kick-only" id="menu-lives-kick"><span class="menu-icon" aria-hidden="true">◉</span><span>Lives ao vivo na Kick</span></a>
-        <a href="/biblioteca" class="menu-link"><span class="menu-icon" aria-hidden="true">▣</span><span>Minha Biblioteca</span></a>
-        <a href="/conta" class="menu-link" id="menu-conta"><span class="menu-icon" aria-hidden="true">♙</span><span>Entrar / Criar conta</span></a>
-        <div class="menu-separator" aria-hidden="true"></div>
-        <div class="menu-caption">Comunidade</div>
-        <button type="button" class="menu-link menu-feedback" id="menu-feedback"><span class="menu-icon" aria-hidden="true">✉</span><span>Enviar feedback</span></button>
-        <div class="menu-help"><strong>Seu próximo clipe começa aqui</strong><span>Transforme os melhores momentos das lives em conteúdo pronto para compartilhar.</span></div>
-      </nav>
+        <a href="/lives" class="menu-link kick-only" id="menu-lives-kick"><span class="menu-icon" aria-hidden="true"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="2"/><path d="M16.2 7.8a6 6 0 010 8.4M7.8 16.2a6 6 0 010-8.4M19 5a10 10 0 010 14M5 19a10 10 0 010-14"/></svg></span><span>Lives ao vivo na Kick</span></a>
+        <a href="/biblioteca" class="menu-link"><span class="menu-icon" aria-hidden="true"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="M10 9.5v5l4.5-2.5z"/></svg></span><span>Minha Biblioteca</span></a>
+        <a href="/painel" class="menu-link"><span class="menu-icon" aria-hidden="true"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="3" width="7" height="9" rx="1"/><rect x="14" y="3" width="7" height="5" rx="1"/><rect x="14" y="12" width="7" height="9" rx="1"/><rect x="3" y="16" width="7" height="5" rx="1"/></svg></span><span>Painel</span></a>
+        <a href="/favoritos" class="menu-link"><span class="menu-icon" aria-hidden="true"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3l2.7 5.6 6.1.9-4.4 4.3 1 6.1L12 17l-5.4 2.9 1-6.1L3.2 9.5l6.1-.9z"/></svg></span><span>Canais favoritos</span></a>
+        <a href="/estatisticas" class="menu-link"><span class="menu-icon" aria-hidden="true"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 20V11M12 20V4M19 20v-6"/></svg></span><span>Estatísticas dos canais</span></a>
+        <a href="/configuracoes" class="menu-link"><span class="menu-icon" aria-hidden="true"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M4.2 4.2l2.1 2.1M17.7 17.7l2.1 2.1M2 12h3M19 12h3M4.2 19.8l2.1-2.1M17.7 6.3l2.1-2.1"/></svg></span><span>Configurações</span></a>
+        <a href="/conta" class="menu-link" id="menu-conta"><span class="menu-icon" aria-hidden="true"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="8" r="4"/><path d="M4 21a8 8 0 0116 0"/></svg></span><span>Entrar / Criar conta</span></a>
+        <button type="button" class="menu-link menu-feedback" id="menu-feedback"><span class="menu-icon" aria-hidden="true"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="M3 7l9 6 9-6"/></svg></span><span>Enviar feedback</span></button>
+</nav>
       <button type="button" class="btn-pix" id="abrir-pix"><i aria-hidden="true">♥</i><span>Ajude a manter o site no ar</span></button>
     </div>
   </header>
+
+  <nav class="bottom-nav" id="bottom-nav" aria-label="Navegação rápida">
+    <a href="/" class="bn-item"><span aria-hidden="true"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 11l9-8 9 8"/><path d="M5 10v10h14V10"/></svg></span><small>Clipar</small></a>
+    <a href="/lives" class="bn-item"><span aria-hidden="true"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="2"/><path d="M16.2 7.8a6 6 0 010 8.4M7.8 16.2a6 6 0 010-8.4M19 5a10 10 0 010 14M5 19a10 10 0 010-14"/></svg></span><small>Lives</small></a>
+    <a href="/biblioteca" class="bn-item"><span aria-hidden="true"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="M10 9.5v5l4.5-2.5z"/></svg></span><small>Biblioteca</small></a>
+    <a href="/painel" class="bn-item"><span aria-hidden="true"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="3" width="7" height="9" rx="1"/><rect x="14" y="3" width="7" height="5" rx="1"/><rect x="14" y="12" width="7" height="9" rx="1"/><rect x="3" y="16" width="7" height="5" rx="1"/></svg></span><small>Painel</small></a>
+    <button type="button" class="bn-item" id="bn-mais" aria-label="Abrir menu"><span aria-hidden="true"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16"/></svg></span><small>Menu</small></button>
+  </nav>
+  <script nonce="__NONCE__">(function(){var p=location.pathname.replace(/\/$/,'')||'/';document.querySelectorAll('#bottom-nav a').forEach(function(a){if(a.getAttribute('href')===p)a.setAttribute('aria-current','page');});var m=document.getElementById('bn-mais'),t=document.getElementById('menu-toggle');if(m&&t)m.addEventListener('click',function(){t.click();});})();</script>
 
   <main class="wrap">
     <div class="layout">
       <div class="col col-form">
         <section class="hero-card" id="clipador">
-          <span class="hero-pill"><i aria-hidden="true"></i>Kick e TikTok LIVE</span>
-          <svg class="hero-tl" viewBox="0 0 320 64" aria-hidden="true" focusable="false">
-            <path class="tl-tick" d="M10 54v6M42 54v6M74 54v6M106 54v6M138 54v6M170 54v6M202 54v6M234 54v6M266 54v6M298 54v6"/>
-            <rect class="tl-trilho" x="0" y="22" width="320" height="24" rx="12"/>
-            <rect class="tl-clip" x="26" y="22" width="52" height="24" rx="12"/>
-            <rect class="tl-clip" x="120" y="22" width="64" height="24" rx="12"/>
-            <rect class="tl-clip" x="228" y="22" width="44" height="24" rx="12"/>
-            <path class="tl-cabeca" d="M196 14V52"/>
-            <path class="tl-cabeca-topo" d="M188 4h16l-8 11z"/>
-          </svg>
-          <h1 class="hero-titulo" id="hero-titulo">Transforme lives em clipes de 1 minuto</h1>
-          <p class="hero-sub" id="hero-sub">Corte trechos marcantes de lives da <strong>Kick</strong> de forma fácil e rápida. Lives antigas também estão disponíveis.</p>
-
-          <ol class="passos" aria-label="Como funciona">
-            <li><b>1</b><span>Informe a live</span></li>
-            <li><b>2</b><span>Escolha o corte</span></li>
-            <li><b>3</b><span>Baixe os clipes</span></li>
-          </ol>
-
-          <div class="campo" hidden aria-hidden="true">
+<div class="campo" hidden aria-hidden="true">
             <label for="plataforma">Plataforma</label>
             <select id="plataforma" autocomplete="off">
               <option value="kick" selected>Kick</option>
@@ -2175,9 +2226,12 @@ HTML = r"""
           </div>
           <div class="campo fmt-linha">
             <div class="fmt-cel" id="fmt-cel" data-fmt="original" aria-hidden="true"><div class="fmt-prev"><i></i></div></div>
-            <p class="dica">Horizontal é o mais rápido, mas o início do corte pode variar alguns segundos. Vertical 9:16 reencoda o vídeo e demora mais; o modo desfocado preenche as laterais sem cortar a imagem. O modo com webcam põe a câmera em cima e o jogo ocupa todo o restante da tela (só em canais já configurados: __WEBCAMS__; nos outros sai o desfocado).</p>
+            <p class="dica"></p>
           </div>
 
+          <div class="clipador-dicas" aria-label="Resumo do processo">
+            <span>1. Escolha a live</span><span>2. Configure o formato</span><span>3. Gere e acompanhe</span>
+          </div>
           <button id="btn-gravar" type="button" class="btn-principal">Cortar meu vídeo</button>
         </section>
 
@@ -2194,15 +2248,19 @@ HTML = r"""
       <div class="col col-res">
         <div class="caixa oculto" id="status-box">
           <div class="status-topo"><span class="rotulo" id="status-rotulo" data-estado="ocioso">Aguardando</span></div>
-          <div class="progresso" id="progresso" data-estado="ocioso" role="progressbar" aria-label="Andamento"><span></span></div>
+          <div class="progresso" id="progresso" data-estado="ocioso" role="progressbar" aria-label="Andamento" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0"><span></span></div>
+          <div class="progresso-meta"><span id="progresso-etapa">Aguardando início</span><strong id="progresso-percentual">0%</strong></div>
           <div id="status" role="status" aria-live="polite" data-estado="ocioso">Escolha a plataforma e informe o canal para começar.</div>
+          <div class="drive-progresso" id="drive-progresso" hidden></div>
         </div>
 
         <div class="caixa vazio oculto" id="vazio">
-          <svg viewBox="0 0 48 48" fill="none" aria-hidden="true"><rect x="5" y="9" width="38" height="30" rx="6" stroke="#aeb2c2" stroke-width="2"/><path d="M20 18.5v11l9-5.5z" fill="#58e879"/></svg>
+          <svg viewBox="0 0 48 48" fill="none" aria-hidden="true"><rect x="5" y="9" width="38" height="30" rx="6" stroke="#aeb2c2" stroke-width="2"/><path d="M20 18.5v11l9-5.5z" fill="#3fd0c4"/></svg>
           <strong>Seus clipes vão aparecer aqui</strong>
           <span id="vazio-ajuda">Cole o link de uma live da Kick, escolha como cortar e toque em cortar.</span>
         </div>
+
+        <a class="btn-mini oculto" id="ver-analise" target="_blank" rel="noopener">Ver análise da live</a>
 
         <div class="caixa oculto" id="lista"></div>
 
@@ -2224,17 +2282,11 @@ HTML = r"""
           <summary>Detalhes técnicos</summary>
           <pre id="diag">-</pre>
         </details>
-
-        <section class="beneficios" aria-label="Vantagens do Clipador">
-          <div class="beneficio"><span class="beneficio-icone" aria-hidden="true">▯</span><div><strong>Vertical 9:16</strong><span>Pronto para postar em Reels, Shorts e TikTok.</span></div></div>
-          <div class="beneficio"><span class="beneficio-icone" aria-hidden="true">◉</span><div><strong>Ao vivo, sem esperar</strong><span>Corte enquanto a live acontece, sem baixar nada.</span></div></div>
-          <div class="beneficio"><span class="beneficio-icone" aria-hidden="true">▣</span><div><strong>Biblioteca na sua nuvem</strong><span>Conecte o Google Drive e guarde seus clipes.</span></div></div>
-        </section>
-      </div>
+</div>
     </div>
 
     <section class="lives-sec kick-only" aria-labelledby="lives-titulo">
-      <h2 class="lives-titulo" id="lives-titulo">Lives agora na Kick</h2>
+      <div class="lives-cabecalho"><div><h2 class="lives-titulo" id="lives-titulo">Lives agora na Kick</h2><p class="lives-legenda" id="lives-legenda">As transmissões com mais espectadores aparecem primeiro.</p></div><span class="lives-contador" id="lives-contador">Atualizando...</span></div>
       <div class="lives-layout" id="lives-layout">
         <div id="lives-destaque"></div>
         <div id="lives-outras"></div>
@@ -2254,7 +2306,7 @@ HTML = r"""
           </div>
         </div>
         <div class="tiktok-live-video-wrap">
-          <video id="tiktok-live-video" controls playsinline webkit-playsinline autoplay muted></video>
+          <video id="tiktok-live-video" controls playsinline webkit-playsinline autoplay></video>
         </div>
         <div class="tiktok-live-actions">
           <button type="button" class="sec" id="tiktok-live-som">Ativar som</button>
@@ -2269,10 +2321,6 @@ HTML = r"""
     <p class="aviso">Use apenas com autorização do streamer ou nas suas próprias lives.</p>
     <p class="rodape">
       <button type="button" class="link" id="abrir-termos">Termos de uso</button>
-      <span aria-hidden="true"> · </span>
-      <a class="link" href="/privacidade">Privacidade</a>
-      <span aria-hidden="true"> · </span>
-      <a class="link" href="/cookies">Cookies</a>
       <span aria-hidden="true"> · </span>
       <button type="button" class="link" id="abrir-feedback">Enviar feedback</button>
     </p>
@@ -2289,7 +2337,6 @@ HTML = r"""
       <p>6. Os arquivos ficam no servidor só por um tempo e podem ser apagados a qualquer momento. Baixe o que quiser guardar.</p>
       <p>7. O serviço é oferecido como está, sem garantia de funcionamento ou disponibilidade.</p>
       <p>8. Se o dono de um conteúdo pedir a remoção, o pedido será atendido.<!--CONTATO--></p>
-      <p>9. Veja como tratamos seus dados na <a href="/privacidade">Política de Privacidade</a> e na <a href="/cookies">Política de Cookies</a>.</p>
       <button type="button" class="btn-mini" id="fechar-termos">Fechar</button>
     </div>
   </div>
@@ -2370,12 +2417,21 @@ $('min').addEventListener('input', atualizarDicaMin);
 $('min').addEventListener('change', function () { $('min').value = lerMinutos(); atualizarDicaMin(); });
 atualizarDicaMin();
 const ROTULOS = {ocioso: 'Aguardando', trabalhando: 'Em andamento', fim: 'Concluído', erro: 'Erro'};
-function definirStatus(msg, estado) {
+function definirStatus(msg, estado, percentual, etapa, driveTexto) {
   estado = ROTULOS[estado] ? estado : 'ocioso';
   const s = $('status');
   s.textContent = msg || '';
   s.dataset.estado = estado;
-  $('progresso').dataset.estado = estado;
+  const barra = $('progresso');
+  barra.dataset.estado = estado;
+  const pct = Math.max(0, Math.min(100, Number(percentual) || 0));
+  barra.style.setProperty('--progresso-real', pct + '%');
+  barra.setAttribute('aria-valuenow', String(Math.round(pct)));
+  $('progresso-percentual').textContent = Math.round(pct) + '%';
+  $('progresso-etapa').textContent = etapa || (estado === 'fim' ? 'Concluído' : estado === 'erro' ? 'Verifique a mensagem' : 'Aguardando início');
+  const drive = $('drive-progresso');
+  drive.hidden = !driveTexto;
+  drive.textContent = driveTexto || '';
   const r = $('status-rotulo');
   r.dataset.estado = estado;
   r.textContent = ROTULOS[estado];
@@ -2489,7 +2545,7 @@ function plataforma(url) {
     const host = u.hostname.replace(/^www\./, '').toLowerCase();
     const partes = u.pathname.split('/').filter(Boolean);
     if (host === 'kick.com' && partes[0] && RE_SLUG.test(partes[0])) {
-      return {nome: 'Kick', canal: partes[0], embed: 'https://player.kick.com/' + partes[0] + '?autoplay=true'};
+      return {nome: 'Kick', canal: partes[0], embed: 'https://player.kick.com/' + partes[0] + '?autoplay=true&muted=false'};
     }
     if (host === 'tiktok.com' && partes[0] && /^@[A-Za-z0-9._]{2,24}$/.test(partes[0])) {
       return {nome: 'TikTok LIVE', canal: partes[0].slice(1), embed: ''};
@@ -2758,8 +2814,8 @@ async function iniciarPreviewTikTok() {
   $('tiktok-live-nome').textContent = '@' + usuario;
   tiktokVideo.autoplay = true;
   tiktokVideo.playsInline = true;
-  tiktokVideo.muted = true; // navegadores normalmente só permitem autoplay automático sem áudio
-  $('tiktok-live-som').textContent = 'Ativar som';
+  tiktokVideo.muted = false; // tenta com som (o toque do usuário libera); se o navegador bloquear, cai para mudo
+  $('tiktok-live-som').textContent = 'Silenciar';
   tiktokStatus.textContent = 'Preparando a transmissão em HLS para este aparelho...';
   try {
     await encerrarHlsTikTok();
@@ -2861,8 +2917,22 @@ async function iniciarPreviewTikTok() {
       tiktokVideo.addEventListener('playing', iniciou);
       tiktokVideo.addEventListener('error', falhou);
       const tentativa = tiktokVideo.play();
+      const falhaFinal = function(e) {
+        if (terminou) return;
+        terminou = true; clearTimeout(timer);
+        tiktokVideo.removeEventListener('playing', iniciou);
+        tiktokVideo.removeEventListener('error', falhou);
+        reject(new Error('O navegador bloqueou a reprodução: ' + (e && e.name ? e.name : 'toque novamente em Assistir live')));
+      };
       if (tentativa && tentativa.catch) tentativa.catch(function(e) {
         if (terminou) return;
+        if (e && e.name === 'NotAllowedError' && !tiktokVideo.muted) {   // sem som o navegador libera
+          tiktokVideo.muted = true;
+          $('tiktok-live-som').textContent = 'Ativar som';
+          const t2 = tiktokVideo.play();
+          if (t2 && t2.catch) t2.catch(falhaFinal);
+          return;
+        }
         terminou = true; clearTimeout(timer);
         tiktokVideo.removeEventListener('playing', iniciou);
         tiktokVideo.removeEventListener('error', falhou);
@@ -2870,7 +2940,7 @@ async function iniciarPreviewTikTok() {
       });
     });
     await aguardarReproducao;
-    tiktokStatus.textContent = 'Live de @' + usuario + ' reproduzindo automaticamente sem som. Ative o áudio se desejar; você já pode clipar a transmissão.';
+    tiktokStatus.textContent = 'Live de @' + usuario + (tiktokVideo.muted ? ' reproduzindo sem som (o navegador bloqueou o áudio automático). Toque em "Ativar som"; você já pode clipar a transmissão.' : ' reproduzindo com som. Você já pode clipar a transmissão.');
   } catch (erro) {
     let mensagem = erro && erro.message ? erro.message : 'Não foi possível iniciar a reprodução desta live.';
     if (tiktokHlsToken) {
@@ -2911,7 +2981,7 @@ $('url').addEventListener('blur', function() {
 window.addEventListener('pagehide', function() { if (tiktokHlsToken) encerrarHlsTikTok(); });
 
 // ---------- lives agora ----------
-function embedDe(c) { return 'https://player.kick.com/' + c.canal + '?autoplay=true'; }
+function embedDe(c) { return 'https://player.kick.com/' + c.canal + '?autoplay=true&muted=false'; }
 function linkDe(c) { return 'https://kick.com/' + c.canal; }
 
 function criarPlayer(c) {
@@ -3107,6 +3177,8 @@ async function filtrarOnline() {
 
   const online = resultados.filter(function (x) { return x.status === 'online'; });
   const offline = resultados.filter(function (x) { return x.status === 'offline'; });
+  const contador = $('lives-contador');
+  if (contador) contador.textContent = online.length + ' ao vivo · ' + offline.length + ' offline';
   if (online.length > 0 || offline.length > 0) {
     online.sort(function (a, b) { return (b.viewers || 0) - (a.viewers || 0); });
     montarLives(online.concat(offline).map(function (x) {
@@ -3279,6 +3351,11 @@ function criarItemClipe(i, jobId) {
   aBaixar.setAttribute('download', '');
   acoes.appendChild(bAssistir);
   acoes.appendChild(bCopiar);
+  const aEditar = el('a', 'btn-mini sec', 'Editar');
+  aEditar.href = '/editar/' + jobId + '/' + i;
+  aEditar.target = '_blank';
+  aEditar.rel = 'noopener';
+  acoes.appendChild(aEditar);
   acoes.appendChild(aBaixar);
   topo.appendChild(acoes);
 
@@ -3341,10 +3418,16 @@ async function checar() {
   }
   const d = res.data;
   const terminou = d.estado === 'fim' || d.estado === 'erro';
-  definirStatus(d.msg || '', terminou ? d.estado : 'trabalhando');
+  const fase = d.estado || 'iniciando';
+  const progresso = Number.isFinite(Number(d.progresso)) ? Number(d.progresso) : (terminou ? (d.estado === 'fim' ? 100 : 0) : 8);
+  const driveTexto = d.drive_ativo ? ('Google Drive: ' + Number(d.drive_enviados || 0) + ' enviado(s)' + (d.drive_pendentes ? ' · ' + d.drive_pendentes + ' aguardando' : '') + (Array.isArray(d.drive_erros) && d.drive_erros.length ? ' · houve falha em algum envio' : '')) : '';
+  const etapas = {fila:'Na fila', iniciando:'Preparando', abrindo:'Abrindo transmissão', gravando:'Capturando a live', convertendo:'Convertendo os vídeos', analisando:'Analisando melhores momentos', fim:'Concluído', erro:'Falha'};
+  definirStatus(d.msg || '', terminou ? d.estado : 'trabalhando', progresso, etapas[fase] || 'Processando', driveTexto);
   $('diag').textContent = d.diag || '-';
   atualizarListaClipes(Number(d.clipes || 0), meuJob, d.info || []);
 
+  const va = $('ver-analise');
+  if (d.estado === 'fim' && d.analise) { va.href = '/analise/' + meuJob; va.classList.remove('oculto'); } else { va.classList.add('oculto'); }
   const temMais = (d.restantes || 0) > 0;
   if (d.estado === 'fim' && temMais) {
     $('mais').style.display = 'block';
@@ -3392,7 +3475,9 @@ $('btn-mais').addEventListener('click', maisClipes);
     botao.setAttribute('aria-label', 'Abrir menu');
   }
 
-  botao.addEventListener('click', function () {
+  botao.addEventListener('click', function (ev) {
+    ev.preventDefault();
+    ev.stopPropagation();
     const aberto = !menu.classList.contains('aberto');
     menu.classList.toggle('aberto', aberto);
     document.body.classList.toggle('menu-aberto', aberto);
@@ -3405,6 +3490,8 @@ $('btn-mais').addEventListener('click', maisClipes);
     if (menu.classList.contains('aberto') && !menu.contains(ev.target) && !botao.contains(ev.target)) fecharMenu();
   });
 
+  menu.addEventListener('click', function (ev) { ev.stopPropagation(); });
+
   menu.querySelectorAll('a').forEach(function (link) {
     link.addEventListener('click', function () {
       menu.querySelectorAll('a').forEach(function (item) { item.removeAttribute('aria-current'); });
@@ -3414,6 +3501,12 @@ $('btn-mais').addEventListener('click', maisClipes);
   });
 
   function selecionarPlataforma(nome) {
+    // Em /lives e /biblioteca o formulário de clipagem não existe visualmente.
+    // Volta para a página inicial e preserva a plataforma escolhida na URL.
+    if (window.location.pathname !== '/') {
+      window.location.href = '/?plataforma=' + encodeURIComponent(nome);
+      return;
+    }
     const seletor = $('plataforma');
     if (!seletor) return;
     seletor.value = nome;
@@ -3442,12 +3535,22 @@ $('btn-mais').addEventListener('click', maisClipes);
   $('menu-clipar-kick').addEventListener('click', function () { selecionarPlataforma('kick'); });
   $('menu-clipar-tiktok').addEventListener('click', function () { selecionarPlataforma('tiktok'); });
 
-  // A Kick é sempre a plataforma principal ao abrir a página (o navegador pode restaurar o valor antigo ao atualizar).
-  $('plataforma').value = 'kick';
+  // A Kick continua sendo o padrão. Ao voltar de outra seção, respeita
+  // somente o modo explicitamente solicitado pelo botão do menu.
+  const modoSolicitado = new URLSearchParams(window.location.search).get('plataforma');
+  const modoInicial = modoSolicitado === 'tiktok' ? 'tiktok' : 'kick';
+  $('plataforma').value = modoInicial;
   atualizarPlataformaUI();
   ajustarQualidade();
+  if (modoSolicitado) {
+    try { history.replaceState(null, '', window.location.pathname); } catch (_) {}
+  }
   window.addEventListener('pageshow', function (ev) {
-    if (ev.persisted && $('plataforma').value !== 'kick') { $('plataforma').value = 'kick'; atualizarPlataformaUI(); }
+    if (ev.persisted) {
+      const modoAtual = $('plataforma').value === 'tiktok' ? 'tiktok' : 'kick';
+      $('plataforma').value = modoAtual;
+      atualizarPlataformaUI();
+    }
   });
 
   $('menu-feedback').addEventListener('click', function () {
@@ -3526,15 +3629,16 @@ def cabecalhos(resp):
     h.setdefault("Referrer-Policy", "strict-origin-when-cross-origin")
     h.setdefault("Permissions-Policy", "camera=(), microphone=(), geolocation=(), payment=(), usb=()")
     h.setdefault("Cross-Origin-Opener-Policy", "same-origin")
-    h.setdefault("Cross-Origin-Resource-Policy", "cross-origin" if request.path in ("/logo.jpg", "/fundo.jpg") else "same-origin")
+    h.setdefault("Cross-Origin-Resource-Policy", "same-origin")
     h.setdefault("X-Permitted-Cross-Domain-Policies", "none")
+    h.setdefault("X-Robots-Tag", "noindex, nofollow") if request.path.startswith(("/admin", "/api/admin")) else None
     nonce = getattr(g, "nonce", None)
     if nonce:
         h["Content-Security-Policy"] = CSP_PAGINA.replace("{n}", nonce)
     else:
         h.setdefault("Content-Security-Policy", "frame-ancestors 'none'")
     if request.is_secure:
-        h.setdefault("Strict-Transport-Security", "max-age=31536000")
+        h.setdefault("Strict-Transport-Security", "max-age=31536000; includeSubDomains")
     if request.path in ("/logo.jpg", "/fundo.jpg"):
         h["Cache-Control"] = "public, max-age=86400"
     elif request.path.startswith(("/clipe/", "/ver/", "/thumb/")):
@@ -3544,82 +3648,111 @@ def cabecalhos(resp):
     return resp
 
 
-# ============================== GUARDAS DE SEGURANÇA ==============================
-from urllib.parse import urlparse as _urlparse_guarda
-from werkzeug.exceptions import HTTPException as _HTTPException
 
-_MENSAGENS_HTTP = {
-    400: "Pedido inválido.", 401: "Entre para continuar.", 403: "Pedido não permitido.", 404: "Não encontrado.",
-    405: "Método não permitido.", 408: "O pedido demorou demais.", 410: "Isso não existe mais.",
-    413: "Pedido grande demais.", 415: "Tipo de pedido não aceito.", 429: "Muitas requisições seguidas. Espere um pouco.",
-}
-_SENSIVEL = re.compile(r"/home|/usr|/app/|/mnt|Traceback|File \"|SUPABASE|SERVICE_ROLE|SECRET|CLIENT_ID|Railway|Bearer|apikey|api[_-]?key|\.py\b|token=|password", re.I)
-_GLOBAL_MAX, _GLOBAL_JANELA = 900, 60      # teto geral por visitante; as rotas têm limites próprios, mais apertados
-_ROTAS_SEM_LIMITE_GLOBAL = ("/logo.jpg", "/fundo.jpg")
-
-
-def _msg_segura(exc, padrao):
-    """Texto de uma exceção só chega ao visitante se for curto e não parecer segredo, caminho ou configuração."""
-    txt = str(exc or "").strip()
-    if txt and isinstance(exc, (RuntimeError, ValueError)) and len(txt) <= 200 and not _SENSIVEL.search(txt):
-        return txt
-    return padrao
+# ============================== DEFESA CONTRA ABUSO E ATAQUES ==============================
+# 1) Pedidos que alteram dados só valem se vierem do próprio site (Origin/Referer/Sec-Fetch-Site).
+# 2) Quem insiste em estourar os limites fica bloqueado por um tempo (todas as rotas).
+# 3) Rotas pesadas de leitura e as páginas novas também passam por limite.
+# 4) Erros do servidor nunca mostram detalhes internos.
+_METODOS_ESCRITA = ("POST", "PUT", "PATCH", "DELETE")
+_ABUSO = {}                       # ip -> (estouros, início da janela, bloqueado até)
+_ABUSO_LOCK = threading.Lock()
+ABUSO_MAX_ESTOUROS = _env_int("CLIPADOR_ABUSO_ESTOUROS", 25)    # estouros do limite numa janela de 5 min
+ABUSO_BLOQUEIO_S = _env_int("CLIPADOR_ABUSO_BLOQUEIO_MIN", 15) * 60
+ABUSO_GLOBAL_POR_MIN = _env_int("CLIPADOR_MAX_REQ_MIN", 600)    # pedidos por minuto por visitante, em qualquer rota
+_ROTAS_SEM_ORIGEM = ("/admin", "/api/admin")                     # admin usa senha Basic: o navegador não manda cookie de sessão
 
 
-def _quer_html():
-    aceita = request.headers.get("Accept", "")
-    return "text/html" in aceita and not request.path.startswith(("/api/", "/status/", "/iniciar", "/feedback", "/mais_clipes/"))
+def _abuso_bloqueado(ip):
+    agora = time.time()
+    with _ABUSO_LOCK:
+        e = _ABUSO.get(ip)
+        return int(e[2] - agora) + 1 if e and e[2] > agora else 0
 
 
-def _resposta_erro(status, mensagem):
-    if _quer_html():
-        corpo = ("<!DOCTYPE html><html lang=\"pt-br\"><head><meta charset=\"utf-8\"><meta name=\"viewport\" content=\"width=device-width,initial-scale=1\">"
-                 "<title>%s</title></head><body style=\"margin:0;min-height:100vh;display:grid;place-items:center;background:#0b0f15;color:#eef2f8;font:16px system-ui,sans-serif;text-align:center;padding:24px\">"
-                 "<div><h1 style=\"margin:0 0 8px;font-size:1.4rem\">%s</h1><p style=\"margin:0 0 18px;color:#94a1b6\">Código %d</p>"
-                 "<a href=\"/\" style=\"color:#56f26f\">Voltar ao Clipador</a></div></body></html>") % (escape(mensagem), escape(mensagem), status)
-        return Response(corpo, status=status, mimetype="text/html")
-    resp = jsonify({"erro": mensagem})
-    resp.status_code = status
-    return resp
+def _abuso_registrar(ip):
+    agora = time.time()
+    with _ABUSO_LOCK:
+        if len(_ABUSO) > 10000:
+            for k in [k for k, v in _ABUSO.items() if v[2] < agora and agora - v[1] > 300]:
+                del _ABUSO[k]
+        n, ini, ate = _ABUSO.get(ip, (0, agora, 0))
+        if agora - ini > 300:
+            n, ini = 0, agora
+        n += 1
+        if n >= ABUSO_MAX_ESTOUROS:
+            ate = agora + ABUSO_BLOQUEIO_S
+            n, ini = 0, agora
+            log.warning("Visitante bloqueado por abuso por %d min", ABUSO_BLOQUEIO_S // 60)
+        _ABUSO[ip] = (n, ini, ate)
 
 
-@app.errorhandler(_HTTPException)
-def _erro_http(e):
-    status = e.code or 500
-    resp = _resposta_erro(status, _MENSAGENS_HTTP.get(status, "Não foi possível concluir o pedido."))
-    return resp
+def _origem_confiavel():
+    """True se o pedido de escrita veio do próprio site."""
+    site = request.headers.get("Sec-Fetch-Site", "")
+    if site:
+        return site in ("same-origin", "none")
+    origem = request.headers.get("Origin") or request.headers.get("Referer") or ""
+    if not origem:
+        return False
+    try:
+        o = urlparse(origem)
+        return bool(o.scheme and o.netloc) and o.netloc.lower() == request.host.lower()
+    except ValueError:
+        return False
+
+
+@app.before_request
+def _defesa_geral():
+    ip = ip_cliente()
+    espera = _abuso_bloqueado(ip)
+    if espera:
+        resp = jsonify({"erro": "Acesso temporariamente bloqueado por excesso de pedidos. Tente de novo em %d min." % ((espera + 59) // 60)})
+        resp.status_code = 429
+        resp.headers["Retry-After"] = str(espera)
+        return resp
+    if request.path not in ("/logo.jpg", "/fundo.jpg"):
+        if _segundos_de_espera(("global", ip), ABUSO_GLOBAL_POR_MIN, 60):
+            _abuso_registrar(ip)
+            resp = jsonify({"erro": "Muitos pedidos seguidos. Espere um pouco."})
+            resp.status_code = 429
+            resp.headers["Retry-After"] = "30"
+            return resp
+    if request.method in _METODOS_ESCRITA and not request.path.startswith(_ROTAS_SEM_ORIGEM):
+        if not _origem_confiavel():
+            log.warning("Pedido %s recusado por origem inválida em %s", request.method, request.path[:60])
+            return jsonify({"erro": "Pedido recusado (origem não confiável)."}), 403
+    return None
+
+
+@app.errorhandler(404)
+def _erro_404(e):
+    return "Não encontrado", 404
+
+
+@app.errorhandler(405)
+def _erro_405(e):
+    return jsonify({"erro": "Método não permitido."}), 405
+
+
+@app.errorhandler(413)
+def _erro_413(e):
+    return jsonify({"erro": "Pedido grande demais."}), 413
+
+
+@app.errorhandler(500)
+def _erro_500(e):
+    log.error("Erro 500 em %s", request.path[:80])
+    return jsonify({"erro": "Erro interno. Tente de novo em instantes."}), 500
 
 
 @app.errorhandler(Exception)
 def _erro_inesperado(e):
-    log.exception("Erro inesperado em %s %s", request.method, request.path)   # o detalhe fica só no log do servidor
-    return _resposta_erro(500, "Algo deu errado. Tente novamente em instantes.")
-
-
-@app.before_request
-def _guardas_de_entrada():
-    # 1) corpo grande demais: recusa antes de ler (os pedidos do site são JSONs minúsculos)
-    limite = app.config.get("MAX_CONTENT_LENGTH") or 0
-    if limite and (request.content_length or 0) > limite:
-        return _resposta_erro(413, _MENSAGENS_HTTP[413])
-    # 2) CSRF: pedidos que mudam algo só valem se vierem do próprio site
-    if request.method in ("POST", "PUT", "PATCH", "DELETE"):
-        origem = request.headers.get("Origin")
-        if origem and origem != "null":
-            if _urlparse_guarda(origem).netloc.lower() != request.host.lower():
-                return _resposta_erro(403, _MENSAGENS_HTTP[403])
-        elif origem == "null":
-            return _resposta_erro(403, _MENSAGENS_HTTP[403])
-        if request.headers.get("Sec-Fetch-Site", "same-origin") not in ("same-origin", "none"):
-            return _resposta_erro(403, _MENSAGENS_HTTP[403])
-    # 3) teto geral de pedidos por visitante
-    if request.path not in _ROTAS_SEM_LIMITE_GLOBAL:
-        espera = _segundos_de_espera(("global", ip_cliente()), _GLOBAL_MAX, _GLOBAL_JANELA)
-        if espera:
-            resp = _resposta_erro(429, _MENSAGENS_HTTP[429])
-            resp.headers["Retry-After"] = str(espera)
-            return resp
-    return None
+    from werkzeug.exceptions import HTTPException
+    if isinstance(e, HTTPException):
+        return e
+    log.exception("Exceção não tratada em %s", request.path[:80])
+    return jsonify({"erro": "Erro interno. Tente de novo em instantes."}), 500
 
 
 # ============================== UTILIDADES ==============================
@@ -3780,6 +3913,7 @@ def limitar(nome, maximo, janela_s=60):
         def interno(*args, **kwargs):
             espera = _segundos_de_espera((nome, ip_cliente()), maximo, janela_s)
             if espera:
+                _abuso_registrar(ip_cliente())
                 resp = jsonify({"erro": "Muitas requisições seguidas. Espere %d s e tente de novo." % espera})
                 resp.status_code = 429
                 resp.headers["Retry-After"] = str(espera)
@@ -4205,7 +4339,7 @@ def criar_job(tipo, cota, **extra):
                 "estado": "iniciando", "msg": "Iniciando...", "clipes": 0, "diag": "", "pasta": "",
                 "info": [], "picos": [], "usados": 0, "stream": "", "headers": {},
                 "tamanho_clipe": SEG, "formato": "original", "qualidade": "normal",
-                "ip": ip, "atualizado": time.time(),
+                "ip": ip, "atualizado": time.time(), "inicio_ts": time.time(),
                 "cota": cota, "clipes_antes": 0,
                 "user_id": extra.get("user_id"), "drive_uploads": 0, "drive_errors": [],
             }
@@ -4227,9 +4361,17 @@ def _fechar_cota(job_id):
         cota = int(j.pop("cota", 0) or 0)
         ip = j.get("ip")
         novos = max(0, int(j.get("clipes") or 0) - int(j.get("clipes_antes") or 0))
+        ini = float(j.get("inicio_ts") or time.time())
+        reg = {"user_id": j.get("user_id"), "job": job_id[:8], "plataforma": j.get("plataforma") or "",
+               "canal": j.get("canal") or "", "modo": j.get("modo_exec") or j.get("modo") or "",
+               "inicio": int(ini), "duracao_s": int(max(0, time.time() - ini)), "clipes": novos,
+               "drive": max(0, int(j.get("drive_uploads") or 0) - int(j.get("drive_antes") or 0)),
+               "resultado": "ok" if j.get("estado") == "fim" else "erro"}
     if cota:
         cota_devolver(ip, max(0, cota - novos))
     stat_inc("clipes", novos)
+    if reg["user_id"]:
+        _historico_registrar(reg)
 
 
 def rodar_job(job_id, alvo, *args):
@@ -5549,6 +5691,7 @@ def cortar_clipe(job_id, idx, ini, formato, frase=None):
         pasta, stream = j["pasta"], j["stream"]
         headers, tam = j["headers"], j["tamanho_clipe"]
         canal = j.get("canal", "")
+        j.setdefault("inicios", {})[idx] = int(ini)
 
     user_agent, extra = cabecalhos_ffmpeg(headers)
     saida = os.path.join(pasta, "clipe_%03d.mp4" % idx)
@@ -5842,6 +5985,7 @@ def gravar_vod(job_id, url, tamanho_clipe, quantidade, formato="original"):
                   msg="Achei %d momentos. Cortando..." % len(primeiros),
                   diag="Chat: %d mensagens analisadas; texto disponível para as legendas." % len(mensagens_chat),
                   picos=ranking, usados=len(primeiros), stream=stream, headers=headers,
+                  dur_s=int(dur), titulo_live=str(escolhida.get("titulo") or "")[:120],
                   chat_mensagens=mensagens_chat)
 
     cortar_lote(job_id, primeiros, formato)
@@ -5976,17 +6120,19 @@ def _auth_usuario_atual():
             session.pop("clipador_sid", None)
             return None
 
+    if _eh_bloqueado(item["id"]):
+        return None
     return {"id": item["id"], "email": item.get("email", "")}
 
 
 _CONTA_HTML = r'''<!doctype html>
 <html lang="pt-BR"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Minha conta | Clipador da Kick</title><link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,700;12..96,800&family=Figtree:wght@400;500;600;700&display=swap"><style>
-:root{color-scheme:dark;--bg:#0b0f15;--card:#131923;--line:rgba(160,182,214,.22);--green:#56f26f;--text:#eef2f8;--muted:#94a1b6}
-*{box-sizing:border-box}body{margin:0;min-height:100vh;background:radial-gradient(900px 520px at 50% -10%,rgba(86,242,111,.14),transparent 62%),#0b0f15;font:16px Figtree,system-ui,-apple-system,Segoe UI,sans-serif;-webkit-font-smoothing:antialiased;color:var(--text);display:grid;place-items:center;padding:22px}
+:root{color-scheme:dark;--bg:#0b0f15;--card:#131923;--line:rgba(160,182,214,.22);--green:#3fd0c4;--text:#eef2f8;--muted:#94a1b6}
+*{box-sizing:border-box}body{margin:0;min-height:100vh;background:radial-gradient(900px 520px at 50% -10%,rgba(63,208,196,.14),transparent 62%),#0b0f15;font:16px Figtree,system-ui,-apple-system,Segoe UI,sans-serif;-webkit-font-smoothing:antialiased;color:var(--text);display:grid;place-items:center;padding:22px}
 main{width:min(100%,460px);border:1px solid var(--line);border-radius:22px;background:var(--card);padding:clamp(22px,5vw,34px);box-shadow:0 24px 70px #0008}
 a{color:var(--green);text-decoration:none}.marca{text-align:center;margin-bottom:24px}.marca strong{display:block;font-family:'Bricolage Grotesque',Figtree,system-ui,sans-serif;font-size:1.5rem;font-weight:800;letter-spacing:.03em}.marca span{color:var(--muted);font-size:.88rem}
-h1{font-family:'Bricolage Grotesque',Figtree,system-ui,sans-serif;font-size:1.5rem;font-weight:800;letter-spacing:-.02em;margin:0 0 7px}.sub{color:var(--muted);font-size:.9rem;line-height:1.5;margin:0 0 22px}.tabs{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-bottom:20px}.tabs button{border:1px solid var(--line);border-radius:10px;padding:11px;background:#0f141c;color:var(--muted);font-weight:700;cursor:pointer}.tabs button.ativo{background:rgba(86,242,111,.12);border-color:var(--green);color:var(--text)}label{display:block;font-size:.86rem;font-weight:650;margin:14px 0 7px}input{width:100%;padding:14px;border:1px solid var(--line);border-radius:12px;background:#0f141c;color:var(--text);font:inherit;outline:none}input:focus{border-color:var(--green)}.acao{width:100%;padding:14px;margin-top:20px;border:0;border-radius:14px;background:linear-gradient(180deg,#68f880,#44e061);color:#05120a;font-family:'Bricolage Grotesque',Figtree,system-ui,sans-serif;font-weight:700;font-size:1.05rem;cursor:pointer}.acao:disabled{opacity:.55;cursor:wait}.msg{display:none;margin-top:16px;padding:12px;border:1px solid var(--line);border-radius:10px;color:var(--muted);font-size:.88rem;line-height:1.5}.msg.visivel{display:block}.voltar{display:block;text-align:center;margin-top:22px;color:var(--muted);font-size:.88rem}.conta-logada{display:none;text-align:center}.conta-logada p{color:var(--muted);overflow-wrap:anywhere}.secundario{background:transparent;border:1px solid var(--line);color:var(--text);border-radius:10px;padding:12px 18px;cursor:pointer}
+h1{font-family:'Bricolage Grotesque',Figtree,system-ui,sans-serif;font-size:1.5rem;font-weight:800;letter-spacing:-.02em;margin:0 0 7px}.sub{color:var(--muted);font-size:.9rem;line-height:1.5;margin:0 0 22px}.tabs{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-bottom:20px}.tabs button{border:1px solid var(--line);border-radius:10px;padding:11px;background:#0f141c;color:var(--muted);font-weight:700;cursor:pointer}.tabs button.ativo{background:rgba(63,208,196,.12);border-color:var(--green);color:var(--text)}label{display:block;font-size:.86rem;font-weight:650;margin:14px 0 7px}input{width:100%;padding:14px;border:1px solid var(--line);border-radius:12px;background:#0f141c;color:var(--text);font:inherit;outline:none}input:focus{border-color:var(--green)}.acao{width:100%;padding:14px;margin-top:20px;border:0;border-radius:14px;background:linear-gradient(180deg,#3fd0c4,#3fd0c4);color:#05120a;font-family:'Bricolage Grotesque',Figtree,system-ui,sans-serif;font-weight:700;font-size:1.05rem;cursor:pointer}.acao:disabled{opacity:.55;cursor:wait}.msg{display:none;margin-top:16px;padding:12px;border:1px solid var(--line);border-radius:10px;color:var(--muted);font-size:.88rem;line-height:1.5}.msg.visivel{display:block}.voltar{display:block;text-align:center;margin-top:22px;color:var(--muted);font-size:.88rem}.conta-logada{display:none;text-align:center}.conta-logada p{color:var(--muted);overflow-wrap:anywhere}.secundario{background:transparent;border:1px solid var(--line);color:var(--text);border-radius:10px;padding:12px 18px;cursor:pointer}
 </style></head><body><main>
 <div class="marca"><strong>CLIPADOR</strong><span>Powered by Kick</span></div>
 <section id="painel-form"><h1 id="titulo">Entre na sua conta</h1><p class="sub">Acesse sua conta ou crie uma gratuitamente para usar o Clipador.</p>
@@ -6000,7 +6146,7 @@ h1{font-family:'Bricolage Grotesque',Figtree,system-ui,sans-serif;font-size:1.5r
 function mensagem(txt){$('mensagem').textContent=txt;$('mensagem').classList.add('visivel')}
 function alternar(novo){modo=novo;$('tab-login').classList.toggle('ativo',modo==='login');$('tab-cadastro').classList.toggle('ativo',modo==='cadastro');$('titulo').textContent=modo==='login'?'Entre na sua conta':'Crie sua conta grátis';$('enviar').textContent=modo==='login'?'Entrar':'Criar conta';$('senha').autocomplete=modo==='login'?'current-password':'new-password';$('mensagem').classList.remove('visivel')}
 $('tab-login').addEventListener('click',()=>alternar('login'));$('tab-cadastro').addEventListener('click',()=>alternar('cadastro'));
-$('form-auth').addEventListener('submit',async ev=>{ev.preventDefault();const btn=$('enviar');btn.disabled=true;btn.textContent='Aguarde...';$('mensagem').classList.remove('visivel');try{const r=await fetch(modo==='login'?'/api/auth/login':'/api/auth/signup',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({email:$('email').value.trim(),senha:$('senha').value})});const d=await r.json();if(!r.ok)throw new Error(d.erro||'Não foi possível concluir.');if(modo==='cadastro'){mensagem(d.mensagem||'Conta criada! Confira seu e-mail para confirmar o cadastro. Depois volte aqui e entre.');alternar('login');mensagem(d.mensagem||'Conta criada! Confira seu e-mail para confirmar o cadastro. Depois volte aqui e entre.')}else{mensagem('Login realizado. Abrindo o Clipador...');location.href='/'} }catch(e){mensagem(e.message||'Erro de conexão. Tente novamente.')}finally{btn.disabled=false;btn.textContent=modo==='login'?'Entrar':'Criar conta'}});
+$('form-auth').addEventListener('submit',async ev=>{ev.preventDefault();const btn=$('enviar');btn.disabled=true;btn.textContent='Aguarde...';$('mensagem').classList.remove('visivel');try{const r=await fetch(modo==='login'?'/api/auth/login':'/api/auth/signup',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({email:$('email').value.trim(),senha:$('senha').value})});const d=await r.json();if(!r.ok)throw new Error(d.erro||'Não foi possível concluir.');if(modo==='cadastro'){mensagem(d.mensagem||'Conta criada! Confira seu e-mail para confirmar o cadastro. Depois volte aqui e entre.');alternar('login');mensagem(d.mensagem||'Conta criada! Confira seu e-mail para confirmar o cadastro. Depois volte aqui e entre.')}else{mensagem('Login realizado. Abrindo o Clipador...');const pr=new URLSearchParams(location.search).get('proxima')||'/';location.href=(/^\/[A-Za-z0-9_\/-]*$/.test(pr)&&pr.indexOf('//')!==0)?pr:'/'} }catch(e){mensagem(e.message||'Erro de conexão. Tente novamente.')}finally{btn.disabled=false;btn.textContent=modo==='login'?'Entrar':'Criar conta'}});
 $('sair').addEventListener('click',async()=>{await fetch('/api/auth/logout',{method:'POST'});location.reload()});
 (async()=>{const hash=new URLSearchParams(location.hash.replace(/^#/, ''));const access=hash.get('access_token');if(access){try{const r=await fetch('/api/auth/confirm',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({access_token:access,refresh_token:hash.get('refresh_token')||''})});const d=await r.json();history.replaceState(null,'',location.pathname+location.search);if(!r.ok)throw new Error(d.erro||'Confirmação inválida');$('painel-form').style.display='none';$('painel-logado').style.display='block';$('email-logado').textContent=d.email||'E-mail confirmado';return}catch(e){history.replaceState(null,'',location.pathname+location.search);mensagem(e.message)}}const r=await fetch('/api/auth/me');const d=await r.json();if(d.autenticado){$('painel-form').style.display='none';$('painel-logado').style.display='block';$('email-logado').textContent=d.email||''}})().catch(()=>{});
 })();
@@ -6008,203 +6154,6 @@ $('sair').addEventListener('click',async()=>{await fetch('/api/auth/logout',{met
 
 
 # ============================== ROTAS ==============================
-
-
-# ============================== PRIVACIDADE E COOKIES ==============================
-_LEGAL_ATUALIZADA = "7 de dezembro de 2026"
-
-_LEGAL_HTML = """<!DOCTYPE html>
-<html lang="pt-br"><head><meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
-<meta name="theme-color" content="#0b0f15">
-<meta name="robots" content="index,follow">
-<title>__TITULO__ | Clipador de lives</title>
-<link rel="preconnect" href="https://fonts.googleapis.com">
-<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,700;12..96,800&family=Figtree:wght@400;500;600;700&display=swap">
-<style nonce="__NONCE__">
-  :root { --bg:#0b0f15; --surface:#131923; --surface-2:#1a2230; --borda:rgba(160,182,214,.14); --texto:#eef2f8; --mutado:#a3afc3; --verde:#56f26f; }
-  * { box-sizing: border-box; }
-  body { margin:0; min-height:100vh; font:16px/1.7 Figtree,-apple-system,"Segoe UI",Roboto,Arial,sans-serif; color:var(--texto); -webkit-font-smoothing:antialiased;
-    background: radial-gradient(900px 520px at 0% -12%, rgba(86,242,111,.14), transparent 62%), radial-gradient(rgba(160,182,214,.07) 1px, transparent 1.4px) 0 0 / 24px 24px, var(--bg); }
-  .topo { max-width:780px; margin:0 auto; padding:calc(18px + env(safe-area-inset-top)) 20px 0; }
-  .topo a { display:inline-flex; align-items:center; gap:8px; min-height:44px; color:var(--verde); font-weight:700; text-decoration:none; }
-  .topo a:hover { text-decoration:underline; text-underline-offset:4px; }
-  main { max-width:780px; margin:12px auto 0; padding:0 20px calc(48px + env(safe-area-inset-bottom)); }
-  h1 { font-family:"Bricolage Grotesque",Figtree,sans-serif; font-size:clamp(1.9rem,6vw,2.6rem); line-height:1.1; letter-spacing:-.03em; margin:8px 0 6px; font-weight:800; }
-  .data { color:var(--mutado); font-size:.88rem; margin:0 0 22px; }
-  .resumo { padding:16px 18px; border:1px solid var(--borda); border-radius:16px; background:linear-gradient(180deg,rgba(86,242,111,.10),rgba(255,255,255,.01)),var(--surface); margin:0 0 8px; }
-  .resumo p { margin:0; }
-  h2 { font-family:"Bricolage Grotesque",Figtree,sans-serif; font-size:1.25rem; letter-spacing:-.015em; margin:34px 0 8px; padding-top:22px; border-top:1px solid var(--borda); }
-  p, li { color:#d3dbe8; }
-  ul { padding-left:1.2rem; margin:8px 0; }
-  li { margin:6px 0; }
-  a { color:var(--verde); text-underline-offset:3px; }
-  strong { color:var(--texto); }
-  .tabela { width:100%; border-collapse:collapse; margin:12px 0; font-size:.92rem; display:block; overflow-x:auto; }
-  .tabela th, .tabela td { text-align:left; padding:10px 12px; border-bottom:1px solid var(--borda); vertical-align:top; min-width:130px; }
-  .tabela th { color:var(--mutado); font-weight:600; font-size:.8rem; }
-  @media (max-width: 640px) {
-    .tabela { display:block; overflow:visible; }
-    .tabela thead { display:none; }
-    .tabela tbody, .tabela tr, .tabela td { display:block; width:100%; }
-    .tabela tr { margin:0 0 12px; padding:6px 14px; border:1px solid var(--borda); border-radius:14px; background:var(--surface); }
-    .tabela td { min-width:0; padding:9px 0; border-bottom:1px solid var(--borda); }
-    .tabela td:last-child { border-bottom:0; }
-    .tabela td::before { content:attr(data-label); display:block; color:var(--mutado); font-size:.74rem; font-weight:600; margin-bottom:2px; }
-  }
-  .rodape-legal { margin-top:40px; padding-top:20px; border-top:1px solid var(--borda); color:var(--mutado); font-size:.88rem; display:flex; flex-wrap:wrap; gap:6px 18px; }
-  :focus-visible { outline:2px solid var(--verde); outline-offset:2px; }
-</style></head>
-<body>
-<div class="topo"><a href="/">&larr; Voltar ao Clipador</a></div>
-<main>
-<h1>__TITULO__</h1>
-<p class="data">Atualizada em __ATUALIZADA__</p>
-__CORPO__
-<nav class="rodape-legal" aria-label="Outras páginas">
-  <a href="/privacidade">Política de Privacidade</a>
-  <a href="/cookies">Política de Cookies</a>
-  <a href="/">Página inicial</a>
-</nav>
-</main>
-</body></html>"""
-
-
-def _contato_legal():
-    if CONTATO:
-        c = escape(CONTATO, quote=True)
-        return 'Fale com o responsável pelo site pelo e-mail <a href="mailto:%s">%s</a>.' % (c, c)
-    return 'Fale com o responsável pelo site pelo botão <strong>Enviar feedback</strong>, no rodapé da página inicial.'
-
-
-def _pagina_legal(titulo, corpo):
-    g.nonce = secrets.token_urlsafe(16)
-    html = (_LEGAL_HTML.replace("__NONCE__", g.nonce).replace("__TITULO__", titulo)
-            .replace("__ATUALIZADA__", _LEGAL_ATUALIZADA).replace("__CORPO__", corpo))
-    return Response(html, mimetype="text/html")
-
-
-_PRIVACIDADE_CORPO = """
-<div class="resumo"><p><strong>Resumo:</strong> você pode usar o Clipador sem criar conta. Não vendemos seus dados, não usamos anúncios nem rastreadores de publicidade, e os clipes ficam no servidor só por pouco tempo.</p></div>
-
-<h2>1. Quem somos</h2>
-<p>O Clipador de lives é um site independente que ajuda a recortar trechos de lives. Ele não tem ligação oficial com a Kick, com o TikTok nem com nenhum streamer. __CONTATO__</p>
-
-<h2>2. Quais dados tratamos</h2>
-<table class="tabela">
-  <thead><tr><th>Dado</th><th>Para que serve</th><th>Quando</th></tr></thead>
-  <tbody>
-    <tr><td data-label="Dado"><strong>Link da live ou @perfil</strong> e as opções do clipe (duração, quantidade, formato, qualidade)</td><td data-label="Para que serve">Gerar os clipes que você pediu</td><td data-label="Quando">Sempre que você clica em cortar</td></tr>
-    <tr><td data-label="Dado"><strong>Clipes gerados</strong> (vídeo, miniatura e arquivo zip)</td><td data-label="Para que serve">Mostrar e baixar o resultado</td><td data-label="Quando">Ficam no servidor por cerca de __VALIDADE__ minutos e depois são apagados</td></tr>
-    <tr><td data-label="Dado"><strong>E-mail e senha</strong></td><td data-label="Para que serve">Criar a conta e entrar</td><td data-label="Quando">Só se você criar uma conta</td></tr>
-    <tr><td data-label="Dado"><strong>Conexão com o Google Drive</strong></td><td data-label="Para que serve">Enviar seus clipes para o seu próprio Drive</td><td data-label="Quando">Só se você conectar</td></tr>
-    <tr><td data-label="Dado"><strong>Mensagem de feedback</strong> (tipo, texto e data)</td><td data-label="Para que serve">Melhorar o site</td><td data-label="Quando">Só se você enviar</td></tr>
-    <tr><td data-label="Dado"><strong>Endereço IP</strong></td><td data-label="Para que serve">Limitar abusos, bloquear tentativas excessivas e contar visitas de forma anônima</td><td data-label="Quando">Em toda visita</td></tr>
-  </tbody>
-</table>
-
-<h2>3. Conta e senha</h2>
-<p>Se você criar uma conta, seu e-mail e sua senha são enviados ao <strong>Supabase</strong>, o serviço que cuida do login. O Clipador não guarda sua senha. Você pode usar o site normalmente sem conta.</p>
-
-<h2>4. Google Drive</h2>
-<p>Ao conectar o Drive, você autoriza o Clipador a criar e gerenciar <strong>apenas os arquivos que ele mesmo enviar</strong>, e a ver o e-mail da conta Google conectada. Ele não lê os outros arquivos do seu Drive. A chave de acesso fica guardada de forma criptografada. Para desfazer a conexão, revogue o acesso em <a href="https://myaccount.google.com/permissions" rel="noopener noreferrer">myaccount.google.com/permissions</a>.</p>
-
-<h2>5. Estatísticas e IP</h2>
-<p>Contamos quantas visitas e quantos clipes foram feitos por dia. Para saber quantas pessoas diferentes visitaram, o site transforma o IP em um código irreversível que muda todo dia, e <strong>não guarda o IP</strong> nesse registro. O IP também é usado, só na memória do servidor, para limitar excesso de pedidos e proteger o site de abuso. A hospedagem (Railway) pode manter registros técnicos de acesso, como IP e horário.</p>
-
-<h2>6. Com quem os dados passam</h2>
-<p>Não vendemos nem alugamos dados. Alguns serviços de terceiros participam do funcionamento do site:</p>
-<ul>
-  <li><strong>Railway</strong>: hospedagem do site.</li>
-  <li><strong>Supabase</strong>: criação de conta e login.</li>
-  <li><strong>Google</strong>: conexão com o Drive e as fontes de letra da página (seu navegador as baixa do Google, que pode receber seu IP).</li>
-  <li><strong>Kick</strong>: o player das lives da Kick e algumas imagens são carregados direto dos servidores da Kick, que podem receber seu IP e definir os próprios cookies.</li>
-  <li><strong>TikTok</strong>: nossas consultas e as prévias do TikTok são feitas pelo nosso servidor. O TikTok vê o IP do servidor, não o seu.</li>
-</ul>
-<p>Cada um desses serviços tem a própria política de privacidade.</p>
-
-<h2>7. Por que podemos tratar esses dados</h2>
-<p>Tratamos os dados para executar o serviço que você pediu, por interesse legítimo em manter o site seguro e medir o uso de forma anônima, e com o seu consentimento quando você conecta o Google Drive. Tudo isso conforme a Lei Geral de Proteção de Dados (LGPD, Lei nº 13.709/2018).</p>
-
-<h2>8. Por quanto tempo guardamos</h2>
-<ul>
-  <li>Clipes e arquivos temporários: cerca de __VALIDADE__ minutos.</li>
-  <li>Conta: enquanto ela existir. Você pode pedir a exclusão a qualquer momento.</li>
-  <li>Feedback: até a caixa ser limpa ou você pedir a remoção.</li>
-  <li>Estatísticas: apenas números do dia, sem identificar pessoas.</li>
-</ul>
-
-<h2>9. Seus direitos</h2>
-<p>Pela LGPD, você pode pedir: confirmação de que tratamos seus dados, acesso, correção, eliminação, portabilidade, informação sobre com quem compartilhamos e a retirada do consentimento. __CONTATO__ Responderemos em prazo razoável.</p>
-
-<h2>10. Segurança</h2>
-<p>Usamos conexão segura (HTTPS), cookies protegidos, chaves criptografadas e limites contra abuso. Nenhum sistema é 100% seguro, mas trabalhamos para reduzir riscos.</p>
-
-<h2>11. Crianças e adolescentes</h2>
-<p>O Clipador não é voltado a crianças. Menores de idade devem usar o site com a ciência de um responsável.</p>
-
-<h2>12. Conteúdo de terceiros</h2>
-<p>As lives e os clipes continuam sendo dos criadores originais. Use o site apenas com autorização do streamer ou nas suas próprias lives. Veja os <a href="/">Termos de uso</a> no rodapé da página inicial.</p>
-
-<h2>13. Mudanças nesta política</h2>
-<p>Podemos atualizar esta página. A data de atualização fica no topo. Mudanças importantes serão destacadas no site.</p>
-"""
-
-_COOKIES_CORPO = """
-<div class="resumo"><p><strong>Resumo:</strong> o Clipador só usa o cookie necessário para manter você conectado. Não usamos cookies de publicidade, de análise nem de rastreamento. Se você só usa o site sem criar conta, ele nem grava cookies no seu navegador.</p></div>
-
-<h2>1. O que são cookies</h2>
-<p>Cookies são pequenos arquivos que o site salva no seu navegador para lembrar algo, como o seu login.</p>
-
-<h2>2. Cookies que o Clipador usa</h2>
-<table class="tabela">
-  <thead><tr><th>Cookie</th><th>Para que serve</th><th>Duração</th><th>Tipo</th></tr></thead>
-  <tbody>
-    <tr><td data-label="Cookie"><strong>session</strong></td><td data-label="Para que serve">Mantém você conectado depois de entrar na conta e guarda, durante a conexão, o passo de ligar o Google Drive. É protegido (somente o servidor lê, só viaja por HTTPS e não vai para outros sites).</td><td data-label="Duração">Até 14 dias</td><td data-label="Tipo">Essencial</td></tr>
-  </tbody>
-</table>
-<p>Esse cookie só é criado quando você entra na sua conta ou conecta o Drive. Quem apenas usa o site para clipar não recebe cookie nenhum.</p>
-
-<h2>3. O que não usamos</h2>
-<ul>
-  <li>Cookies de publicidade ou de marketing.</li>
-  <li>Google Analytics ou ferramentas parecidas de análise.</li>
-  <li>Pixels de rastreamento de redes sociais.</li>
-  <li>Armazenamento local no navegador (localStorage) para guardar seus dados.</li>
-</ul>
-
-<h2>4. Cookies de terceiros</h2>
-<p>Ao assistir uma live da Kick pelo player incorporado, a própria <strong>Kick</strong> pode definir cookies no seu navegador. Eles seguem a política da Kick, e não temos controle sobre eles. O carregamento das fontes de letra pelo Google não grava cookies, mas o Google pode receber o seu IP.</p>
-
-<h2>5. Consentimento</h2>
-<p>Como usamos apenas o cookie estritamente necessário para o login, não mostramos um aviso de aceitar cookies. Se um dia adicionarmos outros tipos, vamos pedir a sua permissão antes.</p>
-
-<h2>6. Como controlar ou apagar</h2>
-<p>Você pode apagar ou bloquear cookies nas configurações do navegador. Se bloquear o cookie <strong>session</strong>, não conseguirá entrar na conta nem conectar o Google Drive, mas o resto do site continua funcionando. Para sair da conta, use o botão <strong>Sair da conta</strong> na página de conta.</p>
-
-<h2>7. Dúvidas</h2>
-<p>__CONTATO__ Veja também a <a href="/privacidade">Política de Privacidade</a>.</p>
-"""
-
-
-def _preencher_legal(corpo):
-    return (corpo.replace("__CONTATO__", _contato_legal())
-            .replace("__VALIDADE__", str(max(1, VALIDADE_S // 60))))
-
-
-@app.route("/privacidade")
-@app.route("/politica-de-privacidade")
-def pagina_privacidade():
-    return _pagina_legal("Política de Privacidade", _preencher_legal(_PRIVACIDADE_CORPO))
-
-
-@app.route("/cookies")
-@app.route("/politica-de-cookies")
-def pagina_cookies():
-    return _pagina_legal("Política de Cookies", _preencher_legal(_COOKIES_CORPO))
-
-
 
 @app.route("/conta")
 def pagina_conta():
@@ -6238,10 +6187,9 @@ def api_auth_signup():
             return jsonify({"mensagem": "Conta criada e login realizado.", "autenticado": True})
         return jsonify({"mensagem": "Cadastro iniciado! Confira seu e-mail para confirmar a conta. Depois volte à página de login."})
     except RuntimeError as exc:
-        log.error("Cadastro indisponível: %s", exc)
-        return jsonify({"erro": "O cadastro está indisponível no momento. Tente novamente mais tarde."}), 503
+        return jsonify({"erro": str(exc)}), 503
     except ValueError as exc:
-        return jsonify({"erro": _msg_segura(exc, "Não foi possível criar a conta. Confira os dados.")}), 400
+        return jsonify({"erro": str(exc)}), 400
     except Exception:
         log.exception("Falha no cadastro Supabase")
         return jsonify({"erro": "Não foi possível falar com o serviço de autenticação. Tente novamente."}), 502
@@ -6272,17 +6220,15 @@ def api_auth_login():
         session["clipador_sid"] = sid
         return jsonify({"autenticado": True, "email": usuario.get("email", email)})
     except RuntimeError as exc:
-        log.error("Login indisponível: %s", exc)
-        return jsonify({"erro": "O login está indisponível no momento. Tente novamente mais tarde."}), 503
+        return jsonify({"erro": str(exc)}), 503
     except ValueError as exc:
-        return jsonify({"erro": _msg_segura(exc, "E-mail ou senha incorretos.")}), 401
+        return jsonify({"erro": str(exc)}), 401
     except Exception:
         log.exception("Falha no login Supabase")
         return jsonify({"erro": "Não foi possível falar com o serviço de autenticação. Tente novamente."}), 502
 
 
 @app.route("/api/auth/confirm", methods=["POST"])
-@limitar("auth_confirm", 20, 300)
 def api_auth_confirm():
     dados = request.get_json(silent=True) or {}
     access = str(dados.get("access_token", ""))
@@ -6314,14 +6260,12 @@ def api_auth_confirm():
 
 
 @app.route("/api/auth/me")
-@limitar("auth_me", 120, 60)
 def api_auth_me():
     usuario = _auth_usuario_atual()
     return jsonify({"autenticado": bool(usuario), "email": usuario.get("email") if usuario else None})
 
 
 @app.route("/api/auth/logout", methods=["POST"])
-@limitar("auth_logout", 30, 60)
 def api_auth_logout():
     sid = session.pop("clipador_sid", None)
     if sid:
@@ -6410,7 +6354,6 @@ def _google_post_form(url, campos):
 
 
 @app.route("/google/drive/connect")
-@limitar("drive_connect", 20, 300)
 def google_drive_connect():
     usuario = _auth_usuario_atual()
     if not usuario:
@@ -6435,7 +6378,6 @@ def google_drive_connect():
 
 
 @app.route("/google/drive/callback")
-@limitar("drive_callback", 20, 300)
 def google_drive_callback():
     esperado = session.pop("google_drive_oauth_state", None)
     user_id = session.pop("google_drive_oauth_user", None)
@@ -6482,7 +6424,6 @@ def google_drive_callback():
 
 
 @app.route("/api/google/drive/status")
-@limitar("drive_status", 60, 60)
 def api_google_drive_status():
     usuario = _auth_usuario_atual()
     if not usuario:
@@ -6618,12 +6559,17 @@ def _enviar_clipe_drive(job_id, caminho, numero):
     with JOBS_LOCK:
         job = JOBS.get(job_id)
         user_id = job.get("user_id") if job else None
+        plat = (job.get("plataforma") or "") if job else ""
+        canal = re.sub(r"[^A-Za-z0-9._-]", "", (job.get("canal") or ""))[:40] if job else ""
     if not user_id or not os.path.isfile(caminho):
         return False
     try:
         access = _google_drive_token_usuario(user_id)
         pasta_id = _google_drive_pasta(access)
-        nome = "clipe_%02d_%s.mp4" % (int(numero), job_id[:6])
+        if plat in ("kick", "tiktok") and canal:
+            nome = "%s__%s__clipe_%02d_%s.mp4" % (plat, canal, int(numero), job_id[:6])
+        else:
+            nome = "clipe_%02d_%s.mp4" % (int(numero), job_id[:6])
         enviado = _google_drive_upload_resumable(access, caminho, nome, pasta_id)
         with JOBS_LOCK:
             job = JOBS.get(job_id)
@@ -6755,11 +6701,10 @@ def api_google_drive_delete(file_id):
         return jsonify({"ok": True, "mensagem": "Clipe excluído do Google Drive."})
     except Exception as exc:
         log.exception("Falha ao excluir clipe do Google Drive")
-        return jsonify({"erro": _msg_segura(exc, "Não foi possível excluir o clipe.")}), 502
+        return jsonify({"erro": str(exc)[:220] or "Não foi possível excluir o clipe."}), 502
 
 
 @app.route("/api/google/drive/files")
-@limitar("drive_files", 60, 60)
 def api_google_drive_files():
     usuario = _auth_usuario_atual()
     if not usuario:
@@ -6780,6 +6725,7 @@ def api_google_drive_files():
             arquivos.append({
                 "id": item.get("id"),
                 "nome": item.get("name") or "Clipe.mp4",
+                **_classificar_clipe(item.get("name") or ""),
                 "tamanho": item.get("size") or "0",
                 "criado": item.get("createdTime"),
                 "link": item.get("webViewLink") or ("https://drive.google.com/file/d/%s/view" % item.get("id")),
@@ -6819,6 +6765,11 @@ def _responder_pagina(modo="inicio"):
   .biblioteca-passo { max-width:650px; margin:22px auto 0; display:grid; grid-template-columns:repeat(auto-fit,minmax(170px,1fr)); gap:10px; text-align:left; }
   .biblioteca-passo div { border:1px solid var(--borda); border-radius:12px; padding:13px; color:var(--mutado); font-size:.8rem; line-height:1.5; }
   .biblioteca-passo strong { display:block; color:var(--texto); margin-bottom:4px; }
+  .biblioteca-ferramentas { max-width:900px; margin:18px auto 0; display:grid; grid-template-columns:repeat(auto-fit,minmax(150px,1fr)); gap:9px; align-items:center; text-align:left; }
+  .biblioteca-ferramentas input,.biblioteca-ferramentas select { min-height:43px; font-size:.86rem; }
+  .biblioteca-ferramentas input { grid-column:1/-1; }
+  #drive-total { grid-column:1/-1; color:var(--mutado); font-size:.78rem; }
+  @media(max-width:620px) { .biblioteca-ferramentas { grid-template-columns:1fr 1fr; } .biblioteca-ferramentas input { grid-column:1/-1; } .biblioteca-ferramentas button { grid-column:1/-1; } }
   .drive-arquivos { max-width:900px; margin:22px auto 0; text-align:left; display:grid; grid-template-columns:repeat(auto-fit,minmax(min(100%,320px),1fr)); gap:16px; }
   .drive-arquivo { display:flex; flex-direction:column; align-items:stretch; gap:10px; padding:13px; margin:0; min-width:0; border:1px solid var(--borda); border-radius:14px; background:var(--surface); }
   .drive-arquivo strong { display:block; color:var(--texto); overflow-wrap:anywhere; font-size:.9rem; }
@@ -6838,6 +6789,14 @@ def _responder_pagina(modo="inicio"):
         <div><h1 id="biblioteca-titulo">Minha Biblioteca</h1><p class="biblioteca-sub">Seus clipes guardados na sua própria nuvem.</p></div>
         <div class="biblioteca-status" id="drive-status"><i aria-hidden="true"></i> Verificando Google Drive...</div>
       </div>
+      <div class="biblioteca-ferramentas" id="biblioteca-ferramentas" hidden>
+        <input id="drive-busca" type="search" placeholder="Buscar clipe pelo nome..." aria-label="Buscar clipe pelo nome">
+        <select id="drive-plataforma" aria-label="Filtrar por plataforma"><option value="">Kick e TikTok</option><option value="kick">Kick</option><option value="tiktok">TikTok</option><option value="outros">Sem classificação</option></select>
+        <select id="drive-canal" aria-label="Filtrar por canal"><option value="">Todos os canais</option></select>
+        <select id="drive-ordem" aria-label="Ordenar clipes"><option value="recentes">Mais recentes</option><option value="antigos">Mais antigos</option><option value="nome">Nome (A–Z)</option><option value="tamanho">Maior tamanho</option></select>
+        <button type="button" class="btn-mini sec" id="drive-atualizar">Atualizar biblioteca</button>
+        <span id="drive-total" aria-live="polite"></span>
+      </div>
       <div class="biblioteca-vazio">
         <div class="biblioteca-icone" aria-hidden="true">▣</div>
         <h2>Seus clipes</h2>
@@ -6848,94 +6807,163 @@ def _responder_pagina(modo="inicio"):
     </section>
 '''
         pagina = pagina.replace('    <section class="lives-sec kick-only"', bloco + '    <section class="lives-sec kick-only"', 1)
+    elif modo == "painel":
+        pagina = pagina.replace('<body class="modo-kick">', '<body class="modo-kick pagina-painel">', 1)
+        pagina = pagina.replace('<a href="/" class="menu-link" aria-current="page">', '<a href="/" class="menu-link">', 1)
+        pagina = pagina.replace('<button type="button" class="menu-link" id="menu-clipar-kick" aria-current="page">', '<button type="button" class="menu-link" id="menu-clipar-kick">', 1)
+        pagina = pagina.replace('<a href="/painel" class="menu-link">', '<a href="/painel" class="menu-link" aria-current="page">', 1)
+        css = r'''
+  body.pagina-painel .layout, body.pagina-painel .lives-sec { display:none !important; }
+  .painel-pagina { max-width:1120px; margin:22px auto; }
+  .painel-topo { display:flex; justify-content:space-between; align-items:center; gap:16px; flex-wrap:wrap; margin-bottom:20px; }
+  .painel-topo h1 { margin:0; color:var(--texto); font-size:clamp(1.45rem,3vw,2rem); }
+  .painel-sub { color:var(--mutado); margin:7px 0 0; line-height:1.5; }
+  .painel-status { display:flex; align-items:center; gap:8px; padding:9px 12px; border:1px solid var(--borda); border-radius:99px; color:var(--mutado); font-size:.8rem; }
+  .painel-status i { width:8px; height:8px; border-radius:50%; background:#777; display:inline-block; }
+  .painel-status.ativo i { background:#3fd0c4; }
+  .painel-cards { display:grid; grid-template-columns:repeat(auto-fit,minmax(min(100%,220px),1fr)); gap:14px; margin-bottom:26px; }
+  .painel-card { border:1px solid var(--borda); border-radius:18px; background:var(--surface); padding:18px; }
+  .painel-card span { display:block; color:var(--mutado); font-size:.74rem; letter-spacing:.06em; font-weight:700; }
+  .painel-card strong { display:block; margin-top:10px; color:var(--texto); font-size:2rem; line-height:1; }
+  .painel-card.destaque { border-bottom:3px solid var(--verde); }
+  .painel-titulo-tab { display:flex; justify-content:space-between; align-items:center; gap:12px; flex-wrap:wrap; margin-bottom:12px; }
+  .painel-titulo-tab h2 { margin:0; color:var(--texto); font-size:1.2rem; }
+  .painel-filtros { display:flex; gap:8px; }
+  .painel-filtros select { min-height:40px; font-size:.84rem; }
+  .painel-tabela-wrap { overflow-x:auto; border:1px solid var(--borda); border-radius:16px; background:var(--surface); }
+  .painel-tabela { width:100%; border-collapse:collapse; font-size:.84rem; min-width:720px; }
+  .painel-tabela th, .painel-tabela td { padding:12px 14px; text-align:left; white-space:nowrap; }
+  .painel-tabela th { color:var(--mutado); font-weight:600; font-size:.74rem; border-bottom:1px solid var(--borda); }
+  .painel-tabela td { color:var(--texto); border-bottom:1px solid var(--borda); }
+  .painel-tabela tr:last-child td { border-bottom:0; }
+  .painel-tabela .res-ok { color:#3fd0c4; } .painel-tabela .res-erro { color:#f0b4a8; } .painel-tabela .res-andamento { color:#e5ad4d; }
+  .painel-sep { margin-top:28px; } .painel-conta { margin-bottom:14px; }
+  .barra { height:8px; border-radius:99px; background:var(--borda); overflow:hidden; margin:12px 0 8px; } .barra i { display:block; height:100%; width:0; background:var(--verde); }
+  #p-vazio, #a-vazio { color:var(--mutado); text-align:center; padding:22px; margin:0; }
+  @media (max-width:620px) {
+    .painel-cards { grid-template-columns:1fr 1fr; }
+    .painel-card.destaque { grid-column:1/-1; }
+    .painel-filtros { width:100%; } .painel-filtros select { flex:1; min-width:0; }
+    .painel-tabela, .painel-tabela tbody { display:block; width:100%; min-width:0; }
+    .painel-tabela thead { display:none; }
+    .painel-tabela tr { display:grid; grid-template-columns:1fr 1fr; gap:8px 12px; padding:13px 14px; border-bottom:1px solid var(--borda); }
+    .painel-tabela td { display:block; padding:0; border:0; white-space:normal; }
+    .painel-tabela td::before { content:attr(data-label); display:block; color:var(--mutado); font-size:.68rem; margin-bottom:2px; }
+  }
+'''
+        bloco = '''
+    <section class="painel-pagina" aria-labelledby="painel-titulo">
+      <div class="painel-topo">
+        <div><h1 id="painel-titulo">Painel de controle</h1><p class="painel-sub">Seus números e o histórico das suas clipagens.</p></div>
+        <div class="painel-status" id="painel-status"><i aria-hidden="true"></i><span>Carregando...</span></div>
+      </div>
+      <div class="painel-cards">
+        <div class="painel-card destaque"><span>CLIPES GERADOS</span><strong id="p-clipes">—</strong></div>
+        <div class="painel-card"><span>NO GOOGLE DRIVE</span><strong id="p-drive">—</strong></div>
+        <div class="painel-card"><span>CAPTURAS EM ANDAMENTO</span><strong id="p-capturas">—</strong></div>
+      </div>
+      <div class="painel-titulo-tab">
+        <h2>Histórico de clipagens</h2>
+        <div class="painel-filtros">
+          <select id="p-filtro-plat" aria-label="Filtrar por plataforma"><option value="">Todas as plataformas</option><option value="kick">Kick</option><option value="tiktok">TikTok</option></select>
+          <select id="p-filtro-res" aria-label="Filtrar por resultado"><option value="">Todos os resultados</option><option value="ok">Concluídos</option><option value="erro">Com falha</option><option value="andamento">Em andamento</option></select>
+        </div>
+      </div>
+      <div class="painel-tabela-wrap">
+        <table class="painel-tabela" id="p-tab-hist"><thead><tr><th>Data</th><th>Plataforma</th><th>Canal</th><th>Tipo</th><th>Duração</th><th>Clipes</th><th>No Drive</th><th>Resultado</th></tr></thead><tbody id="p-linhas"></tbody></table>
+        <p id="p-vazio" hidden>Nenhuma clipagem no histórico ainda.</p>
+      </div>
+      <div class="painel-titulo-tab painel-sep"><h2>Armazenamento</h2><a class="btn-mini sec" href="/biblioteca">Abrir biblioteca</a></div>
+      <div class="painel-card painel-conta"><span>ESPAÇO DA SUA CONTA GOOGLE</span><div class="barra"><i id="a-barra"></i></div><small id="a-texto">—</small></div>
+      <div class="painel-cards">
+        <div class="painel-card"><span>VÍDEOS NO DRIVE</span><strong id="a-videos">—</strong></div>
+        <div class="painel-card"><span>ESPAÇO DOS CLIPES</span><strong id="a-bytes">—</strong></div>
+        <div class="painel-card"><span>TEMPORÁRIOS NO SERVIDOR</span><strong id="a-temp">—</strong></div>
+      </div>
+      <div class="painel-tabela-wrap"><table class="painel-tabela"><thead><tr><th>Plataforma</th><th>Canal</th><th>Vídeos</th><th>Tamanho</th></tr></thead><tbody id="a-linhas"></tbody></table><p id="a-vazio" hidden>Nenhum clipe organizado no Drive ainda.</p></div>
+    </section>
+'''
+        script = r'''<script nonce="__NONCE__">
+(function(){
+  const $=id=>document.getElementById(id);let hist=[];
+  if(!$('p-linhas'))return;
+  const dur=s=>{s=Math.round(s||0);const m=Math.floor(s/60);return m?m+'min '+String(s%60).padStart(2,'0')+'s':s+'s';};
+  const ROT=['Data','Plataforma','Canal','Tipo','Duração','Clipes','No Drive','Resultado'];
+  const TIPOS={live:'Captura ao vivo',vod:'Melhores momentos',mais:'Mais clipes'};
+  const RES={ok:'Concluído',erro:'Falhou',andamento:'Em andamento'};
+  function desenhar(){
+    const pf=$('p-filtro-plat').value,rf=$('p-filtro-res').value,tb=$('p-linhas');tb.replaceChildren();
+    const lista=hist.filter(h=>(!pf||h.plataforma===pf)&&(!rf||h.resultado===rf));
+    $('p-vazio').hidden=lista.length>0;
+    lista.forEach(h=>{const tr=document.createElement('tr');
+      const cel=(t,c)=>{const td=document.createElement('td');td.textContent=t;if(c)td.className=c;tr.appendChild(td);};
+      cel(new Date((h.inicio||0)*1000).toLocaleString('pt-BR',{day:'2-digit',month:'2-digit',hour:'2-digit',minute:'2-digit'}));
+      cel(h.plataforma==='tiktok'?'TikTok':h.plataforma==='kick'?'Kick':'—');
+      cel(h.canal?'@'+h.canal:'—');cel(TIPOS[h.modo]||'—');cel(dur(h.duracao_s));cel(String(h.clipes||0));cel((h.drive||0)+' de '+(h.clipes||0));
+      cel(h.resultado==='ok'&&!h.clipes?'Sem clipes':(RES[h.resultado]||'—'),'res-'+h.resultado);
+      [...tr.children].forEach((td,i)=>{td.dataset.label=ROT[i];});tb.appendChild(tr);});
+  }
+  async function carregar(){
+    try{
+      const r=await fetch('/api/painel',{credentials:'same-origin',cache:'no-store'});
+      const st=$('painel-status'),txt=st.querySelector('span');
+      if(r.status===401){txt.textContent='Entre na conta para ver o painel';const v=$('p-vazio');v.hidden=false;v.textContent='';const a=document.createElement('a');a.href='/conta?proxima=/painel';a.className='btn-drive';a.textContent='Entrar na conta';v.appendChild(a);return;}
+      const d=await r.json();
+      $('p-clipes').textContent=d.clipes_gerados;
+      $('p-drive').textContent=d.no_drive===null?'—':d.no_drive;
+      $('p-capturas').textContent=d.capturas;
+      st.classList.toggle('ativo',d.capturas>0);
+      txt.textContent=d.capturas>0?'Capturando agora':'Nenhuma captura ativa';
+      hist=d.historico||[];desenhar();
+    }catch(_){}
+  }
+  const tam=b=>b>=1073741824?(b/1073741824).toFixed(2)+' GB':(b/1048576).toFixed(1)+' MB';
+  async function armazenamento(){
+    try{const r=await fetch('/api/armazenamento',{credentials:'same-origin',cache:'no-store'});if(!r.ok)return;const d=await r.json(),dr=d.drive;
+      $('a-temp').textContent=d.temporarios;
+      if(!dr){$('a-texto').textContent='Conecte o Google Drive na Biblioteca para ver o espaço.';$('a-vazio').hidden=false;return;}
+      $('a-videos').textContent=dr.videos;$('a-bytes').textContent=tam(dr.bytes);
+      const q=dr.quota||{};if(q.limite>0){$('a-barra').style.width=Math.min(100,100*q.usado/q.limite)+'%';$('a-texto').textContent=tam(q.usado)+' de '+tam(q.limite)+' usados na conta';}
+      else if(q.usado){$('a-texto').textContent=tam(q.usado)+' usados (sem limite informado)';}else{$('a-texto').textContent='Espaço da conta indisponível.';}
+      const tb=$('a-linhas');tb.replaceChildren();$('a-vazio').hidden=dr.canais.length>0;
+      dr.canais.forEach(function(c){const tr=document.createElement('tr');[c.plataforma==='tiktok'?'TikTok':c.plataforma==='kick'?'Kick':'Sem classificação',c.canal?'@'+c.canal:'—',String(c.videos),tam(c.bytes)].forEach(function(t,i){const td=document.createElement('td');td.textContent=t;td.dataset.label=['Plataforma','Canal','Vídeos','Tamanho'][i];tr.appendChild(td);});tb.appendChild(tr);});
+    }catch(_){}
+  }
+  armazenamento();setInterval(function(){if(!document.hidden)armazenamento();},60000);
+  $('p-filtro-plat').addEventListener('change',desenhar);$('p-filtro-res').addEventListener('change',desenhar);
+  carregar();setInterval(function(){if(!document.hidden)carregar();},6000);
+})();
+</script>'''
+        pagina = pagina.replace("</style>", css + "</style>", 1)
+        pagina = pagina.replace('    <section class="lives-sec kick-only"', bloco + '    <section class="lives-sec kick-only"', 1)
+        pagina = pagina.replace("</body>", script.replace("__NONCE__", g.nonce) + "\n</body>", 1)
     # O menu é atualizado com o estado real da sessão do servidor. Assim, após
     # login/confirmação, o usuário vê "Minha conta" em vez de "Entrar / Criar conta".
     script_sessao = r'''<script nonce="__NONCE__">
 (async function(){
-  const link = document.getElementById('menu-conta');
-  if (!link) return;
-  try {
-    const resposta = await fetch('/api/auth/me', {credentials:'same-origin', cache:'no-store'});
-    if (!resposta.ok) return;
-    const dados = await resposta.json();
-    const texto = link.querySelector('span:last-child');
-    if (dados.autenticado) {
-      if (texto) texto.textContent = 'Minha conta';
-      link.title = 'Conectado como ' + (dados.email || 'usuário');
-      link.setAttribute('aria-label', 'Minha conta');
-    } else {
-      if (texto) texto.textContent = 'Entrar / Criar conta';
-      link.removeAttribute('title');
-      link.setAttribute('aria-label', 'Entrar ou criar conta');
-    }
-  } catch (_) { /* Se a API estiver indisponível, mantém o link padrão. */ }
-  const ds = document.getElementById('drive-status');
-  if (ds) {
-    try {
-      const dr = await fetch('/api/google/drive/status', {credentials:'same-origin', cache:'no-store'});
-      const dd = await dr.json();
-      if (!dd.autenticado) {
-        ds.innerHTML = '<i aria-hidden="true"></i> Entre na sua conta para conectar';
-        const b = document.getElementById('drive-conectar'); if (b) b.href='/conta?proxima=/biblioteca';
-      } else if (dd.conectado) {
-        ds.innerHTML = '<i aria-hidden="true" style="background:#58e879"></i> Google Drive conectado';
-        const m = document.getElementById('drive-mensagem'); if (m) m.textContent='Drive conectado: ' + (dd.email || 'sua conta Google') + '. Os próximos clipes gerados serão enviados para sua pasta Clipador Kick.';
-        const b = document.getElementById('drive-conectar'); if (b) { b.textContent='Reconectar Google Drive'; }
-        const lista = document.getElementById('drive-arquivos');
-        if (lista) {
-          try {
-            const fr = await fetch('/api/google/drive/files', {credentials:'same-origin', cache:'no-store'});
-            const fd = await fr.json();
-            lista.replaceChildren();
-            if (!fr.ok) throw new Error(fd.erro || 'Falha ao carregar');
-            if (!fd.arquivos || !fd.arquivos.length) {
-              const vazio = document.createElement('p'); vazio.textContent='Ainda não há clipes enviados. Os próximos clipes gerados aparecerão aqui.'; lista.appendChild(vazio);
-            } else {
-              fd.arquivos.forEach(function(arq) {
-                const item = document.createElement('div'); item.className='drive-arquivo';
-                const info = document.createElement('div');
-                const nome = document.createElement('strong'); nome.textContent=arq.nome; info.appendChild(nome);
-                const tam = document.createElement('small'); const bytes=Number(arq.tamanho||0); tam.textContent=bytes ? (bytes/1048576).toFixed(1)+' MB' : 'Vídeo MP4'; info.appendChild(tam);
-                const preview = document.createElement('div'); preview.className='drive-preview';
-                const player = document.createElement('video');
-                player.controls=true;
-                player.playsInline=true;
-                player.preload='none';
-                player.setAttribute('aria-label', 'Reprodutor do clipe ' + arq.nome);
-                player.dataset.playerFor=arq.id;
-                if (arq.miniatura) player.poster=arq.miniatura;
-                player.src='/api/google/drive/video/'+encodeURIComponent(arq.id);
-                preview.appendChild(player);
-                const acoes = document.createElement('div'); acoes.className='drive-acoes';
-                const excluir = document.createElement('button'); excluir.type='button'; excluir.className='drive-excluir'; excluir.textContent='Excluir';
-                excluir.addEventListener('click', async function(){
-                  if (!confirm('Excluir "' + arq.nome + '" do Google Drive? Essa ação não pode ser desfeita.')) return;
-                  excluir.disabled=true; excluir.textContent='Excluindo...';
-                  try {
-                    const resp=await fetch('/api/google/drive/files/'+encodeURIComponent(arq.id), {method:'DELETE', credentials:'same-origin', headers:{'Accept':'application/json'}});
-                    const resultado=await resp.json();
-                    if (!resp.ok || !resultado.ok) throw new Error(resultado.erro || 'Não foi possível excluir o clipe.');
-                    item.remove();
-                    if (!lista.querySelector('.drive-arquivo')) { const vazio=document.createElement('p'); vazio.textContent='Sua Biblioteca está vazia. Os próximos clipes aparecerão aqui.'; lista.appendChild(vazio); }
-                  } catch (erro) { alert(erro.message || 'Erro ao excluir o clipe.'); excluir.disabled=false; excluir.textContent='Excluir'; }
-                });
-                acoes.appendChild(excluir);
-                item.appendChild(info);
-                item.appendChild(preview);
-                item.appendChild(acoes);
-                lista.appendChild(item);
-              });
-            }
-          } catch (e) { lista.textContent='Não foi possível carregar os clipes agora. Atualize a página para tentar novamente.'; }
-        }
-      } else {
-        ds.innerHTML = '<i aria-hidden="true"></i> Google Drive ainda não conectado';
-        const lista = document.getElementById('drive-arquivos'); if (lista) lista.textContent='Conecte seu Google Drive para visualizar seus clipes nesta página.';
-        if (dd.configurado === false) { const m=document.getElementById('drive-mensagem'); if(m) m.textContent='A configuração do Google Drive ainda está pendente no servidor.'; }
-      }
-    } catch (_) { ds.textContent='Não foi possível verificar o Google Drive'; }
-  }
+  const link=document.getElementById('menu-conta');
+  if(link){try{const r=await fetch('/api/auth/me',{credentials:'same-origin',cache:'no-store'});if(r.ok){const d=await r.json();const t=link.querySelector('span:last-child');if(d.autenticado){if(t)t.textContent='Minha conta';link.title='Conectado como '+(d.email||'usuário');link.setAttribute('aria-label','Minha conta');}else{if(t)t.textContent='Entrar / Criar conta';link.removeAttribute('title');link.setAttribute('aria-label','Entrar ou criar conta');}}}catch(_){}}
+  const ds=document.getElementById('drive-status');if(!ds)return;const lista=document.getElementById('drive-arquivos');let arquivosAtuais=[];
+  function renderizar(){if(!lista)return;const busca=(document.getElementById('drive-busca')?.value||'').trim().toLocaleLowerCase('pt-BR');const ordem=document.getElementById('drive-ordem')?.value||'recentes';const pf=document.getElementById('drive-plataforma')?.value||'';const cf=document.getElementById('drive-canal')?.value||'';const filtrados=arquivosAtuais.filter(a=>(a.nome||'').toLocaleLowerCase('pt-BR').includes(busca)&&(!pf||(a.plataforma||'outros')===pf)&&(!cf||(a.canal||'')===cf));filtrados.sort((a,b)=>ordem==='nome'?(a.nome||'').localeCompare(b.nome||'','pt-BR'):ordem==='tamanho'?Number(b.tamanho||0)-Number(a.tamanho||0):ordem==='antigos'?String(a.criado||'').localeCompare(String(b.criado||'')):String(b.criado||'').localeCompare(String(a.criado||'')));const total=document.getElementById('drive-total');if(total)total.textContent=filtrados.length+' de '+arquivosAtuais.length+' clipe(s)';lista.replaceChildren();if(!filtrados.length){const v=document.createElement('p');v.textContent=arquivosAtuais.length?'Nenhum clipe corresponde à busca.':'Sua Biblioteca está vazia. Os próximos clipes aparecerão aqui.';lista.appendChild(v);return;}
+    filtrados.forEach(function(arq){const item=document.createElement('div');item.className='drive-arquivo';const info=document.createElement('div');const nome=document.createElement('strong');nome.textContent=arq.nome||'Clipe.mp4';info.appendChild(nome);const tam=document.createElement('small');const bytes=Number(arq.tamanho||0);const data=arq.criado?new Date(arq.criado).toLocaleDateString('pt-BR'):'';tam.textContent=(arq.plataforma?(arq.plataforma==='tiktok'?'TikTok':'Kick')+' · @'+(arq.canal||'')+' · ':'')+(bytes?(bytes/1048576).toFixed(1)+' MB':'Vídeo MP4')+(data?' · '+data:'');info.appendChild(tam);const preview=document.createElement('div');preview.className='drive-preview';const player=document.createElement('video');player.controls=true;player.playsInline=true;player.preload='none';player.setAttribute('aria-label','Reprodutor do clipe '+(arq.nome||''));if(arq.miniatura)player.poster=arq.miniatura;player.src='/api/google/drive/video/'+encodeURIComponent(arq.id);player.addEventListener('error',function(){if(preview.querySelector('.erro-preview'))return;const aviso=document.createElement('small');aviso.className='erro-preview';aviso.textContent='Prévia indisponível no momento. Atualize a página ou tente novamente em instantes.';aviso.style.cssText='display:block;padding:8px;color:#f0b4a8';preview.appendChild(aviso);});preview.appendChild(player);const acoes=document.createElement('div');acoes.className='drive-acoes';const excluir=document.createElement('button');excluir.type='button';excluir.className='drive-excluir';excluir.textContent='Excluir';excluir.addEventListener('click',async function(){if(!confirm('Excluir "'+(arq.nome||'Clipe.mp4')+'" do Google Drive? Essa ação não pode ser desfeita.'))return;excluir.disabled=true;excluir.textContent='Excluindo...';try{const resp=await fetch('/api/google/drive/files/'+encodeURIComponent(arq.id),{method:'DELETE',credentials:'same-origin',headers:{'Accept':'application/json'}});const resultado=await resp.json();if(!resp.ok||!resultado.ok)throw new Error(resultado.erro||'Não foi possível excluir o clipe.');arquivosAtuais=arquivosAtuais.filter(x=>x.id!==arq.id);renderizar();}catch(e){alert(e.message||'Erro ao excluir o clipe.');excluir.disabled=false;excluir.textContent='Excluir';}});acoes.appendChild(excluir);item.appendChild(info);item.appendChild(preview);item.appendChild(acoes);lista.appendChild(item);});}
+  function atualizarCanais(){const s=document.getElementById('drive-canal');if(!s)return;const atual=s.value;const nomes=[...new Set(arquivosAtuais.map(a=>a.canal).filter(Boolean))].sort();s.replaceChildren(new Option('Todos os canais',''));nomes.forEach(n=>s.appendChild(new Option(n,n)));if(nomes.includes(atual))s.value=atual;}
+  async function carregarArquivos(){if(lista)lista.textContent='Atualizando seus clipes...';try{const r=await fetch('/api/google/drive/files',{credentials:'same-origin',cache:'no-store'});const d=await r.json();if(!r.ok)throw new Error(d.erro||'Falha ao carregar');arquivosAtuais=d.arquivos||[];atualizarCanais();const f=document.getElementById('biblioteca-ferramentas');if(f)f.hidden=false;renderizar();}catch(e){if(lista)lista.textContent='Não foi possível carregar os clipes agora. Tente atualizar novamente.';}}
+  document.getElementById('drive-busca')?.addEventListener('input',renderizar);document.getElementById('drive-ordem')?.addEventListener('change',renderizar);document.getElementById('drive-plataforma')?.addEventListener('change',renderizar);document.getElementById('drive-canal')?.addEventListener('change',renderizar);document.getElementById('drive-atualizar')?.addEventListener('click',carregarArquivos);
+  try{const r=await fetch('/api/google/drive/status',{credentials:'same-origin',cache:'no-store'});const d=await r.json();if(!d.autenticado){ds.innerHTML='<i aria-hidden="true"></i> Entre na sua conta para conectar';const b=document.getElementById('drive-conectar');if(b)b.href='/conta?proxima=/biblioteca';}else if(d.conectado){ds.innerHTML='<i aria-hidden="true" style="background:#3fd0c4"></i> Google Drive conectado';const m=document.getElementById('drive-mensagem');if(m)m.textContent='Drive conectado: '+(d.email||'sua conta Google')+'. Seus próximos clipes serão enviados automaticamente para sua pasta Clipador.';const b=document.getElementById('drive-conectar');if(b)b.textContent='Reconectar Google Drive';await carregarArquivos();}else{ds.innerHTML='<i aria-hidden="true"></i> Google Drive ainda não conectado';if(lista)lista.textContent='Conecte seu Google Drive para visualizar seus clipes nesta página.';if(d.configurado===false){const m=document.getElementById('drive-mensagem');if(m)m.textContent='A configuração do Google Drive ainda está pendente no servidor.';}}}catch(_){ds.textContent='Não foi possível verificar o Google Drive';}
 })();
+</script>'''
+
+    if modo == "inicio":
+        script_sessao += r'''
+<script nonce="__NONCE__">
+(function(){var cp=new URLSearchParams(location.search).get('clipar');if(!cp)return;var pl=cp.split(':')[0],ca=cp.split(':')[1]||'';if(!/^[A-Za-z0-9._-]{2,40}$/.test(ca))return;
+var u=pl==='tiktok'?'https://www.tiktok.com/@'+ca:'https://kick.com/'+ca;var b=document.getElementById(pl==='tiktok'?'menu-clipar-tiktok':'menu-clipar-kick');if(b)b.click();
+setTimeout(function(){var e=document.getElementById('url');if(!e)return;e.value=u;e.dispatchEvent(new Event('input',{bubbles:true}));if(pl==='tiktok')e.dispatchEvent(new Event('blur'));},200);})();
+</script>
+<script nonce="__NONCE__">
+(async function(){try{const r=await fetch('/api/preferencias',{credentials:'same-origin',cache:'no-store'});if(!r.ok)return;const p=(await r.json()).preferencias||{};
+const set=function(id,v){const e=document.getElementById(id);if(!e||v==null)return;if(e.tagName==='SELECT'&&![].some.call(e.options,function(o){return o.value===String(v);}))return;e.value=v;e.dispatchEvent(new Event('change',{bubbles:true}));};
+set('formato',p.formato);set('qualidade',p.qualidade);set('min',p.min);set('qtd',p.qtd);}catch(_){}})();
 </script>'''
     pagina = pagina.replace("</body>", script_sessao.replace("__NONCE__", g.nonce) + "\n</body>", 1)
     return Response(pagina, mimetype="text/html")
@@ -7343,11 +7371,10 @@ def api_tiktok_hls_iniciar():
             pass
         shutil.rmtree(diretorio, ignore_errors=True)
         VAGAS_PREVIEW_TIKTOK.release()
-        return jsonify({"erro": _msg_segura(exc, "Não consegui preparar a transmissão.")}), 502
+        return jsonify({"erro": str(exc)[:240] or "Não consegui preparar a transmissão."}), 502
 
 
 @app.route("/api/tiktok/hls/<token>/index.m3u8")
-@limitar("tiktok_hls_playlist", 240)
 def api_tiktok_hls_playlist(token):
     if not re.fullmatch(r"[A-Za-z0-9_-]{20,40}", token):
         return "", 404
@@ -7382,7 +7409,6 @@ def api_tiktok_hls_playlist(token):
 
 
 @app.route("/api/tiktok/hls/<token>/<segmento>")
-@limitar("tiktok_hls_segmento", 300)
 def api_tiktok_hls_segmento(token, segmento):
     if not re.fullmatch(r"[A-Za-z0-9_-]{20,40}", token) or not re.fullmatch(r"segmento_[0-9]{5}\.ts", segmento):
         return "", 404
@@ -7400,11 +7426,8 @@ def api_tiktok_hls_segmento(token, segmento):
 
 
 @app.route("/api/tiktok/hls/<token>/diagnostico")
-@limitar("tiktok_hls_diag", 10)
 def api_tiktok_hls_diagnostico(token):
-    """Retorna informações técnicas da prévia para identificar falhas de decodificação. Só existe com CLIPADOR_TESTE=1."""
-    if not TESTE_ATIVO:
-        return "Não encontrado", 404
+    """Retorna informações técnicas da prévia para identificar falhas de decodificação."""
     if not re.fullmatch(r"[A-Za-z0-9_-]{20,40}", token):
         return jsonify({"erro": "Token inválido."}), 404
     with PREVIEWS_TIKTOK_HLS_LOCK:
@@ -7456,7 +7479,6 @@ def api_tiktok_hls_diagnostico(token):
 
 
 @app.route("/api/tiktok/hls/<token>/stop", methods=["POST"])
-@limitar("tiktok_hls_stop", 30, 60)
 def api_tiktok_hls_parar(token):
     if not re.fullmatch(r"[A-Za-z0-9_-]{20,40}", token):
         return jsonify({"ok": False}), 404
@@ -7598,7 +7620,7 @@ _ADMIN_HTML = """<!doctype html>
   .sub { color: #a9bbae; font-size: .85rem; margin: 0 0 14px; }
   .item { background: #0c120e; border: 1px solid rgba(110,220,145,.18); border-radius: 12px; padding: 12px 14px; margin-bottom: 10px; }
   .topo { display: flex; justify-content: space-between; gap: 8px; font-size: .78rem; color: #a9bbae; margin-bottom: 6px; }
-  .tipo { font-weight: 800; color: #58e879; }
+  .tipo { font-weight: 800; color: #3fd0c4; }
   .tipo.problema { color: #ff7a93; }
   .msg { white-space: pre-wrap; overflow-wrap: anywhere; }
   .vazio { color: #a9bbae; text-align: center; padding: 30px 0; }
@@ -7661,7 +7683,7 @@ _STATS_HTML = """<!doctype html>
   main { max-width: 760px; margin: 0 auto; }
   h1 { font-size: 1.3rem; margin: 6px 0 10px; }
   .card { background: #0c120e; border: 1px solid rgba(110,220,145,.18); border-radius: 12px; padding: 12px 14px; margin-bottom: 12px; }
-  .card b { color: #58e879; }
+  .card b { color: #3fd0c4; }
   .rolar { overflow-x: auto; }
   table { border-collapse: collapse; width: 100%; font-size: .85rem; white-space: nowrap; }
   th, td { padding: 6px 10px; text-align: right; border-bottom: 1px solid rgba(255,255,255,.08); }
@@ -7758,7 +7780,8 @@ def iniciar():
     cota = int(math.ceil(minutos * 60 / seg))   # 1 clipe por trecho de `seg` segundos
     usuario = _auth_usuario_atual()
     job_id, erro = criar_job("live", cota, tamanho_clipe=seg, formato=formato, qualidade=ler_qualidade(dados),
-                             user_id=usuario.get("id") if usuario else None)
+                             minutos_total=minutos, plataforma=plataforma,
+                             canal=_canal_da_url(url, plataforma), modo="live", user_id=usuario.get("id") if usuario else None)
     if erro:
         return jsonify({"id": "", "erro": erro}), 429
     iniciar_thread(job_id, gravar, url, minutos, seg, formato)
@@ -7780,6 +7803,7 @@ def iniciar_vod():
 
     usuario = _auth_usuario_atual()
     job_id, erro = criar_job("vod", qtd, tamanho_clipe=seg, formato=formato, qualidade=ler_qualidade(dados),
+                             plataforma="kick", canal=slug_da_url(url).lower(), modo="vod",
                              user_id=usuario.get("id") if usuario else None)
     if erro:
         return jsonify({"id": "", "erro": erro}), 429
@@ -7800,11 +7824,8 @@ def mais_clipes(job_id):
         return jsonify({"erro": "O site atingiu o limite de uso de hoje. Volte amanhã."}), 429
     cheio = disco_cheio()   # fora do lock
 
-    usuario_atual = _auth_usuario_atual()
     with JOBS_LOCK:
         j = JOBS.get(job_id)
-        if j and j.get("user_id") and (not usuario_atual or usuario_atual.get("id") != j.get("user_id")):
-            return jsonify({"erro": "Esse pedido pertence a outra conta."}), 403
         if not j or not j.get("picos"):
             return jsonify({"erro": "Esse job não tem lista de picos. Rode os melhores momentos antes."}), 404
         if job_ativo(j):
@@ -7820,6 +7841,9 @@ def mais_clipes(job_id):
         if not ok:
             return jsonify({"erro": erro_cota(len(restantes), usados_cota, espera)}), 429
         j["cota"] = len(restantes)
+        j["inicio_ts"] = time.time()
+        j["modo_exec"] = "mais"
+        j["drive_antes"] = int(j.get("drive_uploads") or 0)
         j["clipes_antes"] = int(j.get("clipes") or 0)
         j["usados"] = usados + len(restantes)
         j["estado"] = "fila"
@@ -7874,6 +7898,1042 @@ def api_vod_teste():
     return jsonify(info)
 
 
+# ============================== PAINEL, HISTÓRICO E BIBLIOTECA ==============================
+ARQ_HISTORICO = os.path.join(DADOS, "historico.jsonl")   # use CLIPADOR_DADOS_DIR num volume para não perder ao reiniciar
+HISTORICO_MAX_BYTES = 3 * 1024 * 1024
+HISTORICO_MAX_LINHAS = 3000
+HISTORICO_EXIBIDO = 100
+_HIST_LOCK = threading.Lock()
+_DRIVE_CONTAGEM = {}
+RE_CLIPE_DRIVE = re.compile(r"^(kick|tiktok)__([A-Za-z0-9._-]{1,40})__clipe_\d+_")
+
+
+def _canal_da_url(url, plataforma):
+    if plataforma == "tiktok":
+        m = re.search(r"/@([A-Za-z0-9._-]{1,40})", urlparse(url).path)
+        return m.group(1).lower() if m else ""
+    return slug_da_url(url).lower()
+
+
+def _classificar_clipe(nome):
+    """Plataforma e canal a partir do nome do arquivo no Drive (clipes antigos ficam sem classificação)."""
+    m = RE_CLIPE_DRIVE.match(nome or "")
+    return {"plataforma": m.group(1), "canal": m.group(2)} if m else {"plataforma": "", "canal": ""}
+
+
+def _historico_registrar(reg):
+    linha = json.dumps(reg, ensure_ascii=False, separators=(",", ":"))
+    try:
+        with _HIST_LOCK:
+            with open(ARQ_HISTORICO, "a", encoding="utf-8") as f:
+                f.write(linha + "\n")
+            if os.path.getsize(ARQ_HISTORICO) > HISTORICO_MAX_BYTES:
+                with open(ARQ_HISTORICO, encoding="utf-8") as f:
+                    linhas = f.readlines()[-HISTORICO_MAX_LINHAS:]
+                tmp = ARQ_HISTORICO + ".tmp"
+                with open(tmp, "w", encoding="utf-8") as f:
+                    f.writelines(linhas)
+                os.replace(tmp, ARQ_HISTORICO)
+    except OSError:
+        log.exception("Falha ao gravar o histórico")
+
+
+def _historico_ler(user_id):
+    try:
+        with _HIST_LOCK:
+            with open(ARQ_HISTORICO, encoding="utf-8") as f:
+                linhas = f.readlines()
+    except OSError:
+        return []
+    itens = []
+    for linha in linhas:
+        try:
+            r = json.loads(linha)
+        except ValueError:
+            continue
+        if isinstance(r, dict) and str(r.get("user_id")) == str(user_id):
+            itens.append(r)
+    return itens
+
+
+def _drive_resumo(user_id):
+    """Vídeos, tamanho e cota do Drive da pessoa (guardado 60 s para não consultar o Google a cada atualização)."""
+    agora = time.time()
+    c = _DRIVE_CONTAGEM.get(user_id)
+    if c and agora - c[0] < 60:
+        return c[1]
+    r = None
+    try:
+        from urllib.parse import urlencode
+        access = _google_drive_token_usuario(user_id)
+        pasta = _google_drive_pasta(access)
+        url = "https://www.googleapis.com/drive/v3/files?" + urlencode({
+            "q": "'%s' in parents and mimeType='video/mp4' and trashed=false" % pasta,
+            "spaces": "drive", "pageSize": "1000", "fields": "files(id,name,size)"})
+        arquivos = _google_drive_json(access, "GET", url).get("files") or []
+        por, total = {}, 0
+        for a in arquivos:
+            tam = int(a.get("size") or 0)
+            total += tam
+            cl = _classificar_clipe(a.get("name") or "")
+            chave = (cl["plataforma"] or "outros", cl["canal"])
+            e = por.setdefault(chave, {"plataforma": chave[0], "canal": chave[1], "videos": 0, "bytes": 0})
+            e["videos"] += 1
+            e["bytes"] += tam
+        quota = {}
+        try:
+            q = _google_drive_json(access, "GET", "https://www.googleapis.com/drive/v3/about?fields=storageQuota").get("storageQuota") or {}
+            quota = {"usado": int(q.get("usage") or 0), "limite": int(q.get("limit") or 0)}
+        except Exception:
+            pass
+        r = {"videos": len(arquivos), "bytes": total, "quota": quota, "canais": sorted(por.values(), key=lambda e: -e["bytes"])}
+    except Exception:
+        log.warning("Resumo do Drive indisponível")
+    if len(_DRIVE_CONTAGEM) > 500:
+        _DRIVE_CONTAGEM.clear()
+    _DRIVE_CONTAGEM[user_id] = (agora, r)
+    return r
+
+
+def _drive_contar(user_id):
+    r = _drive_resumo(user_id)
+    return r["videos"] if r else None
+
+
+@app.route("/painel")
+@limitar("painel_pg", 60)
+def pagina_painel():
+    stat_visita(ip_cliente())
+    return _responder_pagina("painel")
+
+
+@app.route("/api/painel")
+@limitar("painel", 30)
+def api_painel():
+    usuario = _auth_usuario_atual()
+    if not usuario:
+        return jsonify({"autenticado": False}), 401
+    uid = usuario["id"]
+    historico = _historico_ler(uid)
+    agora = time.time()
+    with JOBS_LOCK:
+        meus = [(k, j) for k, j in JOBS.items() if j.get("user_id") == uid and job_ativo(j)]
+        andamento = []
+        for k, j in meus:
+            ini = float(j.get("inicio_ts") or agora)
+            andamento.append({"job": k[:8], "plataforma": j.get("plataforma") or "", "canal": j.get("canal") or "",
+                              "modo": j.get("modo_exec") or j.get("modo") or "", "inicio": int(ini),
+                              "duracao_s": int(max(0, agora - ini)), "clipes": int(j.get("clipes") or 0),
+                              "drive": int(j.get("drive_uploads") or 0), "resultado": "andamento"})
+        capturas = sum(1 for _, j in meus if j.get("modo") == "live")
+        em_curso = sum(a["clipes"] - 0 for a in andamento)
+    gerados = sum(int(h.get("clipes") or 0) for h in historico) + em_curso
+    recentes = []
+    for h in reversed(historico[-HISTORICO_EXIBIDO:]):
+        recentes.append({k: h.get(k) for k in ("job", "plataforma", "canal", "modo", "inicio", "duracao_s", "clipes", "drive", "resultado")})
+    return jsonify({"autenticado": True, "clipes_gerados": gerados, "no_drive": _drive_contar(uid),
+                    "capturas": capturas, "historico": andamento + recentes})
+
+
+# ============================== PÁGINAS EXTRAS: ESTATÍSTICAS, CONFIGURAÇÕES, EDITOR, ARMAZENAMENTO ==============================
+_CSS_BASE = r'''
+:root{color-scheme:dark;--bg:#0b0f15;--surf:#131923;--borda:rgba(160,182,214,.14);--texto:#eef2f8;--mut:#94a1b6;--acc:#3fd0c4;--ok:#3fd0c4;--erro:#ff8091}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--texto);font:15px/1.5 system-ui,-apple-system,Segoe UI,Roboto,sans-serif}
+.topo{display:flex;gap:4px;align-items:center;flex-wrap:wrap;padding:10px 14px;border-bottom:1px solid var(--borda);background:var(--surf);position:sticky;top:0;z-index:5}
+.topo a{color:var(--mut);text-decoration:none;padding:9px 12px;border-radius:10px;font-weight:600;font-size:.86rem}
+.topo a.at,.topo a:hover{color:var(--texto);background:#232838}.topo strong{margin-right:8px}
+main{max-width:980px;margin:0 auto;padding:20px 16px calc(40px + env(safe-area-inset-bottom,0px))}
+h1{font-size:1.5rem;margin:0 0 4px}.sub{color:var(--mut);margin:0 0 18px}
+.cartao{background:var(--surf);border:1px solid var(--borda);border-radius:16px;padding:16px;margin-bottom:14px}
+.cartao span.t{display:block;color:var(--mut);font-size:.74rem;font-weight:700;letter-spacing:.05em}.cartao strong.n{display:block;margin-top:8px;font-size:1.5rem}
+label{display:block;color:var(--mut);font-size:.8rem;font-weight:600;margin:12px 0 6px}
+input,select,textarea{width:100%;min-height:46px;padding:10px 12px;border-radius:12px;border:1px solid var(--borda);background:#0f141c;color:var(--texto);font:inherit;font-size:16px}
+input[type=range]{padding:0;min-height:32px;accent-color:var(--acc)}
+button,.btn{min-height:48px;padding:10px 18px;border:0;border-radius:12px;background:var(--acc);color:#04141a;font:inherit;font-weight:700;cursor:pointer;text-decoration:none;display:inline-flex;align-items:center;justify-content:center}
+button.sec,.btn.sec{background:transparent;border:1px solid var(--borda);color:var(--texto)}button:disabled{opacity:.5;cursor:wait}
+.grade{display:grid;gap:12px;grid-template-columns:repeat(auto-fit,minmax(min(100%,200px),1fr))}
+.msg{min-height:1.4em;margin-top:10px;font-size:.86rem;color:var(--mut)}.msg.ok{color:var(--ok)}.msg.erro{color:var(--erro)}
+table{width:100%;border-collapse:collapse;font-size:.86rem}th,td{padding:10px 12px;text-align:left;border-bottom:1px solid var(--borda);white-space:nowrap}th{color:var(--mut);font-size:.74rem}
+.rolar{overflow-x:auto}video{width:100%;max-height:60vh;background:#000;border-radius:12px}
+'''
+
+
+def _pagina_simples(ativo, titulo, corpo, script="", css=""):
+    g.nonce = secrets.token_urlsafe(16)
+    links = [("/", "Clipar"), ("/lives", "Lives"), ("/biblioteca", "Biblioteca"), ("/painel", "Painel"),
+             ("/favoritos", "Favoritos"), ("/estatisticas", "Canais"), ("/configuracoes", "Configurações")]
+    menu = "".join('<a href="%s"%s>%s</a>' % (h, ' class="at" aria-current="page"' if h == ativo else "", t) for h, t in links)
+    html = ('<!doctype html><html lang="pt-BR"><head><meta charset="utf-8">'
+            '<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">'
+            '<meta name="robots" content="noindex"><title>%s · Clipador</title><style nonce="%s">%s%s</style></head>'
+            '<body><nav class="topo"><strong>CLIPADOR</strong>%s</nav><main>%s</main><script nonce="%s">%s</script></body></html>'
+            % (escape(titulo), g.nonce, _CSS_BASE, css, menu, corpo, g.nonce, script))
+    return Response(html, mimetype="text/html")
+
+
+def _gravar_json_atomico(caminho, obj):
+    tmp = caminho + ".tmp"
+    try:
+        with open(tmp, "w", encoding="utf-8") as f:
+            json.dump(obj, f, ensure_ascii=False)
+        os.replace(tmp, caminho)
+    except OSError:
+        log.exception("Falha ao gravar %s", caminho)
+
+
+# ---------- estatísticas dos canais (amostragem a cada CLIPADOR_STATS_CANAIS_MIN minutos; 0 desliga) ----------
+ARQ_CANAIS = os.path.join(DADOS, "canais_stats.json")
+STATS_CANAIS_MIN = _env_int("CLIPADOR_STATS_CANAIS_MIN", 5)
+_CANAIS_STATS = {}
+_CANAIS_LOCK = threading.Lock()
+
+
+def _canais_carregar():
+    try:
+        with open(ARQ_CANAIS, encoding="utf-8") as f:
+            bruto = json.load(f)
+        if isinstance(bruto, dict):
+            _CANAIS_STATS.update(bruto)
+    except (OSError, ValueError):
+        pass
+
+
+def _canais_registrar(lista):
+    dia = _dia_hoje()
+    with _CANAIS_LOCK:
+        for it in lista:
+            if it.get("status") not in ("online", "offline"):
+                continue
+            d = _CANAIS_STATS.setdefault(it["canal"], {"nome": it["nome"], "dias": {}})
+            d["nome"] = it["nome"]
+            x = d["dias"].setdefault(dia, {"amostras": 0, "online": 0, "pico": 0, "soma": 0, "com_publico": 0})
+            x["amostras"] += 1
+            if it["status"] == "online":
+                x["online"] += 1
+                v = it.get("viewers")
+                if isinstance(v, (int, float)):
+                    x["pico"] = max(x["pico"], int(v))
+                    x["soma"] += int(v)
+                    x["com_publico"] += 1
+            for velho in sorted(d["dias"])[:-30]:
+                del d["dias"][velho]
+        copia = json.loads(json.dumps(_CANAIS_STATS))
+    _gravar_json_atomico(ARQ_CANAIS, copia)
+
+
+def _loop_stats_canais():
+    if STATS_CANAIS_MIN <= 0:
+        return
+    time.sleep(45)
+    while True:
+        try:
+            if _LIVES_REFRESH.acquire(blocking=False):
+                try:
+                    _atualizar_lives()
+                finally:
+                    _LIVES_REFRESH.release()
+            with _LIVES_LOCK:
+                dados = list(_LIVES_CACHE["dados"] or [])
+            if dados:
+                _canais_registrar(dados)
+        except Exception:
+            log.exception("falha na amostragem dos canais")
+        time.sleep(max(1, STATS_CANAIS_MIN) * 60)
+
+
+@app.route("/api/estatisticas/canais")
+@limitar("stats_canais", 30)
+def api_stats_canais():
+    passo = max(1, STATS_CANAIS_MIN)
+    saida = []
+    with _CANAIS_LOCK:
+        for canal, d in _CANAIS_STATS.items():
+            am = on = soma = cp = pico = 0
+            for x in d.get("dias", {}).values():
+                am += x["amostras"]; on += x["online"]; soma += x["soma"]; cp += x["com_publico"]; pico = max(pico, x["pico"])
+            if am:
+                saida.append({"canal": canal, "nome": d.get("nome") or canal, "media": round(soma / cp) if cp else 0,
+                              "pico": pico, "horas": round(on * passo / 60, 1), "presenca": round(100 * on / am)})
+    saida.sort(key=lambda e: (-e["media"], -e["horas"]))
+    return jsonify({"canais": saida, "intervalo_min": passo, "ativo": STATS_CANAIS_MIN > 0})
+
+
+@app.route("/estatisticas")
+@limitar("stats_pg", 60)
+def pagina_stats_canais():
+    corpo = '''<h1>Estatísticas dos canais</h1><p class="sub">Espectadores, tempo ao vivo e ranking dos últimos 30 dias (coletado a cada poucos minutos).</p>
+<div class="grade" id="resumo"></div><div class="cartao rolar"><table><thead><tr><th>#</th><th>Canal</th><th>Média de espectadores</th><th>Pico</th><th>Tempo ao vivo</th><th>Presença</th></tr></thead><tbody id="linhas"></tbody></table><p class="msg" id="msg">Carregando...</p></div>'''
+    script = r'''(async function(){const $=i=>document.getElementById(i);
+function card(t,v){const c=document.createElement('div');c.className='cartao';const a=document.createElement('span');a.className='t';a.textContent=t;const b=document.createElement('strong');b.className='n';b.textContent=v;c.append(a,b);$('resumo').appendChild(c);}
+try{const r=await fetch('/api/estatisticas/canais',{cache:'no-store'});const d=await r.json();const L=d.canais||[];
+if(!L.length){$('msg').textContent=d.ativo?'Ainda sem dados: a coleta começou agora. Volte em alguns minutos.':'A coleta de estatísticas está desligada neste servidor.';return;}
+$('msg').textContent='';const tb=$('linhas');
+L.forEach(function(c,i){const tr=document.createElement('tr');[String(i+1),c.nome,String(c.media),String(c.pico),c.horas+' h',c.presenca+'%'].forEach(function(t){const td=document.createElement('td');td.textContent=t;tr.appendChild(td);});tb.appendChild(tr);});
+const pico=L.slice().sort((a,b)=>b.pico-a.pico)[0],tempo=L.slice().sort((a,b)=>b.horas-a.horas)[0];
+card('MELHOR MÉDIA',L[0].nome+' · '+L[0].media);card('MAIOR PICO',pico.nome+' · '+pico.pico);card('MAIS TEMPO AO VIVO',tempo.nome+' · '+tempo.horas+' h');
+}catch(_){$('msg').textContent='Não foi possível carregar as estatísticas.';}})();'''
+    return _pagina_simples("/estatisticas", "Estatísticas dos canais", corpo, script)
+
+
+# ---------- perfil e preferências por usuário ----------
+ARQ_PREFS = os.path.join(DADOS, "preferencias.json")
+_PREFS_LOCK = threading.Lock()
+PREFS_PADRAO = {"formato": "original", "qualidade": "normal", "min": 5, "qtd": 5}
+
+
+def _prefs_validar(d):
+    if not isinstance(d, dict):
+        return None
+    try:
+        mi, qt = int(d.get("min")), int(d.get("qtd"))
+    except (TypeError, ValueError):
+        return None
+    if d.get("formato") not in ("original", "vertical_blur", "vertical_webcam") or d.get("qualidade") not in ("normal", "alta", "maxima"):
+        return None
+    return {"formato": d["formato"], "qualidade": d["qualidade"], "min": max(1, min(mi, MAX_CAPTURA_MIN)), "qtd": max(1, min(qt, 15))}
+
+
+def _prefs_todas():
+    try:
+        with open(ARQ_PREFS, encoding="utf-8") as f:
+            r = json.load(f)
+        return r if isinstance(r, dict) else {}
+    except (OSError, ValueError):
+        return {}
+
+
+@app.route("/api/preferencias", methods=["GET", "POST"])
+@limitar("prefs", 30)
+def api_preferencias():
+    usuario = _auth_usuario_atual()
+    if not usuario:
+        return jsonify({"autenticado": False}), 401
+    uid = str(usuario["id"])
+    if request.method == "POST":
+        novas = _prefs_validar(request.get_json(silent=True)) if request.is_json else None
+        if not novas:
+            return jsonify({"erro": "Valores inválidos."}), 400
+        with _PREFS_LOCK:
+            todas = _prefs_todas()
+            todas[uid] = novas
+            _gravar_json_atomico(ARQ_PREFS, todas)
+        return jsonify({"ok": True, "preferencias": novas})
+    with _PREFS_LOCK:
+        p = _prefs_todas().get(uid)
+    return jsonify({"autenticado": True, "preferencias": _prefs_validar(p) or dict(PREFS_PADRAO), "max_min": MAX_CAPTURA_MIN})
+
+
+@app.route("/configuracoes")
+@limitar("conf_pg", 60)
+def pagina_configuracoes():
+    corpo = '''<h1>Perfil e configurações</h1><p class="sub" id="conta">Carregando...</p>
+<div class="cartao" id="form" hidden>
+<label for="c-formato">Formato padrão do vídeo</label><select id="c-formato"><option value="original">Horizontal</option><option value="vertical_blur">Vertical (desfocado)</option><option value="vertical_webcam">Vertical com webcam</option></select>
+<label for="c-qualidade">Qualidade</label><select id="c-qualidade"><option value="normal">Normal (mais rápido)</option><option value="alta">Alta</option><option value="maxima">Máxima (mais lento)</option></select>
+<label for="c-min">Minutos de captura ao vivo</label><input id="c-min" type="number" inputmode="numeric" min="1" max="__MAXMIN__">
+<label for="c-qtd">Clipes por análise de melhores momentos</label><input id="c-qtd" type="number" inputmode="numeric" min="1" max="15">
+<p class="msg" id="c-msg"></p><button type="button" id="c-salvar">Salvar preferências</button></div>
+<div class="cartao"><a class="btn sec" href="/conta">Minha conta</a> <a class="btn sec" href="/google/drive/connect">Reconectar Google Drive</a></div>'''.replace("__MAXMIN__", str(MAX_CAPTURA_MIN))
+    script = r'''(async function(){const $=i=>document.getElementById(i);
+try{const me=await (await fetch('/api/auth/me',{credentials:'same-origin',cache:'no-store'})).json();
+if(!me.autenticado){$('conta').textContent='Entre na conta para guardar suas preferências.';const a=document.createElement('a');a.className='btn';a.href='/conta?proxima=/configuracoes';a.textContent='Entrar na conta';$('conta').after(a);return;}
+$('conta').textContent='Conectado como '+(me.email||'usuário');
+const d=await (await fetch('/api/preferencias',{credentials:'same-origin',cache:'no-store'})).json();const p=d.preferencias;
+$('c-formato').value=p.formato;$('c-qualidade').value=p.qualidade;$('c-min').value=p.min;$('c-qtd').value=p.qtd;$('form').hidden=false;
+$('c-salvar').addEventListener('click',async function(){const m=$('c-msg');m.className='msg';m.textContent='Salvando...';
+try{const r=await fetch('/api/preferencias',{method:'POST',credentials:'same-origin',headers:{'Content-Type':'application/json'},body:JSON.stringify({formato:$('c-formato').value,qualidade:$('c-qualidade').value,min:$('c-min').value,qtd:$('c-qtd').value})});
+const j=await r.json();if(!r.ok)throw new Error(j.erro||'Falha');$('c-min').value=j.preferencias.min;$('c-qtd').value=j.preferencias.qtd;m.className='msg ok';m.textContent='Preferências salvas ✓';}
+catch(e){m.className='msg erro';m.textContent=e.message||'Não foi possível salvar.';}});
+}catch(_){$('conta').textContent='Não foi possível carregar suas configurações.';}})();'''
+    return _pagina_simples("/configuracoes", "Configurações", corpo, script)
+
+
+# ---------- armazenamento ----------
+@app.route("/api/armazenamento")
+@limitar("armazenamento", 20)
+def api_armazenamento():
+    usuario = _auth_usuario_atual()
+    if not usuario:
+        return jsonify({"autenticado": False}), 401
+    uid = usuario["id"]
+    with JOBS_LOCK:
+        temporarios = sum(int(j.get("clipes") or 0) for j in JOBS.values() if j.get("user_id") == uid)
+    return jsonify({"autenticado": True, "drive": _drive_resumo(uid), "temporarios": temporarios,
+                    "validade_min": VALIDADE_S // 60})
+
+
+# ---------- editor de clipes (corte, enquadramento vertical e presets de publicação) ----------
+_CSS_EDITOR = r'''
+main{max-width:1180px}
+.ed-topo{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:14px}.ed-topo h1{margin:0;font-size:1.25rem}
+.ed{display:grid;gap:14px;grid-template-columns:minmax(0,1fr)}
+@media(min-width:900px){.ed{grid-template-columns:minmax(0,1fr) 320px}.ed .tl{grid-column:1/-1}.ed .lado{grid-row:1;grid-column:2}}
+.palco{background:#0a0c12;border:1px solid var(--borda);border-radius:18px;padding:14px;display:flex;flex-direction:column;align-items:center;gap:12px}
+.quadro{--ar:1.7778;--px:50%;position:relative;width:min(100%,calc(58vh * var(--ar)));aspect-ratio:var(--ar);overflow:hidden;border-radius:12px;background:#000}
+.quadro video{position:absolute;inset:0;width:100%;height:100%;background:#000;object-fit:contain}
+.quadro.centro #v{object-fit:cover;object-position:var(--px) 50%}
+#vbg{display:none;filter:blur(16px);transform:scale(1.25);object-fit:cover;opacity:.9}.quadro.blur #vbg{display:block}.quadro.blur #v{background:transparent}
+.ctl{display:flex;align-items:center;gap:10px;width:100%;max-width:760px;background:#131923;border-radius:999px;padding:6px 12px}
+.ctl button{min-height:40px;min-width:40px;padding:0 14px;border-radius:999px}.ctl .rel{font-variant-numeric:tabular-nums;color:var(--mut);font-size:.86rem}.ctl label{display:flex;gap:6px;align-items:center;margin:0 0 0 auto;font-size:.8rem}.ctl input{width:auto;min-height:0}
+.lado .cartao{margin:0 0 12px}.lado h3{margin:0 0 8px;font-size:.78rem;letter-spacing:.06em;color:var(--mut)}
+.opcs{display:grid;gap:8px;grid-template-columns:1fr 1fr 1fr}.opc{position:relative;margin:0}.opc input{position:absolute;opacity:0;inset:0;min-height:0;width:100%;height:100%;cursor:pointer}
+.opc span{display:block;padding:12px 6px;border:1px solid var(--borda);border-radius:12px;text-align:center;font-weight:650;font-size:.78rem;color:var(--texto)}
+.opc input:checked+span{border-color:var(--acc);background:rgba(63,208,196,.14)}
+.vol{display:flex;align-items:center;gap:10px}.vol b{min-width:48px;text-align:right}
+.tl{padding:14px}.ruler{position:relative;height:20px;color:var(--mut);font-size:.72rem}.ruler span{position:absolute;transform:translateX(-50%);top:0}.ruler span:first-child{transform:none}.ruler span:last-child{transform:translateX(-100%)}
+.trilha{position:relative;height:68px;border-radius:12px;background:#0f141c;touch-action:none;user-select:none;cursor:pointer;margin:4px 8px 0}
+.faixa{position:absolute;inset:0;border-radius:12px;background-size:100% 100%;background-color:#1a1f2b;opacity:.9}
+.sombra{position:absolute;top:0;bottom:0;background:rgba(8,10,16,.72);pointer-events:none}#se{left:0;border-radius:12px 0 0 12px}#sd{right:0;border-radius:0 12px 12px 0}
+.sel{position:absolute;top:0;bottom:0;border-top:3px solid var(--acc);border-bottom:3px solid var(--acc);pointer-events:none}
+.al{position:absolute;top:-4px;bottom:-4px;width:18px;margin-left:-9px;background:var(--acc);border-radius:7px;cursor:ew-resize;display:flex;align-items:center;justify-content:center;z-index:3}.al::after{content:"";width:3px;height:22px;border-radius:2px;background:#fff;opacity:.85}
+.cab{position:absolute;top:-8px;bottom:-8px;width:2px;margin-left:-1px;background:#fff;pointer-events:none;z-index:2}.cab::before{content:"";position:absolute;top:0;left:-5px;border:6px solid transparent;border-top-color:#fff;border-bottom:0}
+.info{display:flex;gap:18px;flex-wrap:wrap;margin:16px 0 8px;color:var(--mut);font-size:.86rem}.info b{color:var(--texto)}
+.chips{display:flex;gap:8px;flex-wrap:wrap}.chips button{min-height:42px;padding:0 14px}
+#res{margin-top:14px}#res video{max-height:70vh}
+'''
+
+
+@app.route("/faixa/<job_id>/<int:n>")
+@limitar("faixa", 30)
+def faixa_clipe(job_id, n):
+    """Tira de quadros do clipe (uma imagem só) para a linha do tempo do editor."""
+    arq = _arquivo_do_clipe(job_id, n) if RE_JOB_ID.match(job_id) else ""
+    if not arq:
+        return "Não encontrado", 404
+    k = max(4, min(16, request.args.get("q", 10, type=int) or 10))
+    saida = os.path.join(os.path.dirname(arq), "faixa_%03d_%d.jpg" % (n - 1, k))
+    if not os.path.isfile(saida):
+        tmp = "%s.%s.tmp.jpg" % (saida, secrets.token_hex(4))
+        try:
+            with _VAGAS_MINIATURA:
+                p = subprocess.run(["ffprobe", "-v", "error", "-show_entries", "format=duration", "-of", "csv=p=0", arq],
+                                   capture_output=True, timeout=15)
+                dur = max(1.0, float(p.stdout.decode().strip() or 1))
+                cmd = ["ffmpeg", "-nostdin", "-y", "-loglevel", "error", "-i", arq, "-vf",
+                       "fps=%.5f,scale=96:64:force_original_aspect_ratio=increase,crop=96:64,tile=%dx1" % (k / dur, k),
+                       "-frames:v", "1", "-q:v", "5", tmp]
+                r = subprocess.run(cmd, capture_output=True, timeout=40)
+            if r.returncode != 0 or not os.path.isfile(tmp):
+                raise RuntimeError("ffmpeg falhou")
+            os.replace(tmp, saida)
+        except Exception:
+            _remover_arquivo(tmp)
+            return "Sem faixa", 404
+    return send_file(saida, mimetype="image/jpeg", conditional=True)
+
+
+@app.route("/editar/<job_id>/<int:n>")
+@limitar("editar_pg", 60)
+def pagina_editar(job_id, n):
+    if not RE_JOB_ID.match(job_id) or not _arquivo_do_clipe(job_id, n):
+        return "Clipe não encontrado (os arquivos expiram depois de %d minutos)." % (VALIDADE_S // 60), 404
+    corpo = '''<div class="ed-topo"><h1>Editor · Clipe __N__</h1><button type="button" id="exportar">Exportar</button></div>
+<div class="ed">
+<div class="palco"><div class="quadro" id="quadro"><video id="vbg" muted playsinline preload="metadata" src="/ver/__JOB__/__N__"></video><video id="v" playsinline preload="metadata" src="/ver/__JOB__/__N__"></video></div>
+<div class="ctl"><button type="button" id="play" aria-label="Reproduzir ou pausar">▶</button><span class="rel" id="rel">0:00.0 / 0:00.0</span><label><input type="checkbox" id="loop"> Repetir trecho</label></div></div>
+<div class="lado">
+<div class="cartao"><h3>ENQUADRAMENTO</h3><div class="opcs"><label class="opc"><input type="radio" name="enq" value="original" checked><span>Original</span></label><label class="opc"><input type="radio" name="enq" value="centro"><span>Vertical recorte</span></label><label class="opc"><input type="radio" name="enq" value="blur"><span>Vertical desfocado</span></label></div>
+<div id="pos-box" hidden><label for="pos">Posição do recorte</label><input id="pos" type="range" min="0" max="100" value="50"></div></div>
+<div class="cartao"><h3>ÁUDIO</h3><div class="vol"><input id="vol" type="range" min="0" max="200" value="100" aria-label="Volume"><b id="vol-t">100%</b></div></div>
+<div class="cartao"><h3>PUBLICAR EM</h3><select id="dest" aria-label="Destino"><option value="">Só baixar</option><option value="tiktok">TikTok</option><option value="shorts">YouTube Shorts</option><option value="reels">Instagram Reels</option></select>
+<div id="pub" hidden><label for="leg">Legenda sugerida</label><textarea id="leg" rows="3"></textarea><div class="grade"><button type="button" class="sec" id="copiar">Copiar legenda</button><a class="btn sec" id="abrir" target="_blank" rel="noopener">Abrir site</a></div><p class="msg">Baixe o vídeo e envie pelo app ou site da plataforma. Até 60 s serve em todas.</p></div></div>
+</div>
+<div class="cartao tl"><div class="ruler" id="ruler"></div>
+<div class="trilha" id="trilha"><div class="faixa" id="faixa"></div><div class="sombra" id="se"></div><div class="sombra" id="sd"></div><div class="sel" id="sel"></div><div class="al" id="hi" role="slider" aria-label="Início do corte"></div><div class="al" id="hf" role="slider" aria-label="Fim do corte"></div><div class="cab" id="cab"></div></div>
+<div class="info"><span>Início <b id="ti">0:00.0</b></span><span>Fim <b id="tf">0:00.0</b></span><span>Duração <b id="td">0:00.0</b></span></div>
+<div class="chips"><button type="button" class="sec" data-d="15">15 s</button><button type="button" class="sec" data-d="30">30 s</button><button type="button" class="sec" data-d="45">45 s</button><button type="button" class="sec" data-d="60">60 s</button><button type="button" class="sec" id="b-ini">Início = agora</button><button type="button" class="sec" id="b-fim">Fim = agora</button></div></div>
+</div>
+<div class="cartao" id="res" hidden><h3>PRÉVIA DO RESULTADO</h3><video id="res-v" controls playsinline></video><div class="grade"><a class="btn" id="salvar">Salvar vídeo</a><button type="button" class="sec" id="descartar">Descartar</button></div></div>
+<p class="msg" id="msg"></p>'''.replace("__JOB__", job_id).replace("__N__", str(n))
+    script = r'''(function(){const $=i=>document.getElementById(i),v=$('v'),vbg=$('vbg'),q=$('quadro'),tr=$('trilha');
+const MAX=180;let D=0,S=0,E=0,arr=null,urlRes='';
+const T=s=>{s=Math.max(0,+s||0);return Math.floor(s/60)+':'+String(Math.floor(s%60)).padStart(2,'0')+'.'+Math.floor((s%1)*10);};
+const pct=t=>(D?100*t/D:0)+'%';const modo=()=>document.querySelector('input[name=enq]:checked').value;
+function quadro(){const m=modo();q.className='quadro '+m;q.style.setProperty('--ar',m==='original'?(v.videoWidth&&v.videoHeight?v.videoWidth/v.videoHeight:16/9):9/16);q.style.setProperty('--px',$('pos').value+'%');$('pos-box').hidden=m!=='centro';}
+function desenhar(){if(!D)return;$('hi').style.left=pct(S);$('hf').style.left=pct(E);const s=$('sel');s.style.left=pct(S);s.style.width=(100*(E-S)/D)+'%';$('se').style.width=pct(S);$('sd').style.left=pct(E);$('cab').style.left=pct(v.currentTime);$('ti').textContent=T(S);$('tf').textContent=T(E);$('td').textContent=T(E-S);$('rel').textContent=T(Math.max(0,v.currentTime-S))+' / '+T(E-S);}
+function sincBg(){if(modo()!=='blur')return;if(Math.abs(vbg.currentTime-v.currentTime)>0.25)vbg.currentTime=v.currentTime;}
+function ir(t){v.currentTime=t;if(modo()==='blur')vbg.currentTime=t;desenhar();}
+v.addEventListener('loadedmetadata',function(){D=Math.floor(v.duration*10)/10||60;S=0;E=Math.min(D,MAX);quadro();
+const r=$('ruler');[0,.25,.5,.75,1].forEach(function(f){const s=document.createElement('span');s.style.left=(f*100)+'%';s.textContent=T(D*f);r.appendChild(s);});
+const K=Math.max(4,Math.min(16,Math.round(tr.clientWidth/96)));$('faixa').style.backgroundImage='url(/faixa/__JOB__/__N__?q='+K+')';desenhar();});
+function tick(){if(v.paused)return;if(v.currentTime>=E){if($('loop').checked){ir(S);}else{v.pause();ir(S);return;}}sincBg();desenhar();requestAnimationFrame(tick);}
+v.addEventListener('play',function(){if(v.currentTime<S||v.currentTime>=E-0.05)ir(S);if(modo()==='blur'){vbg.currentTime=v.currentTime;vbg.play().catch(function(){});}$('play').textContent='⏸';tick();});
+v.addEventListener('pause',function(){vbg.pause();$('play').textContent='▶';});
+v.addEventListener('seeked',function(){sincBg();desenhar();});
+$('play').addEventListener('click',function(){if(v.paused)v.play();else v.pause();});
+q.addEventListener('click',function(){$('play').click();});
+function tdo(e){const r=tr.getBoundingClientRect();return Math.min(D,Math.max(0,(e.clientX-r.left)/r.width*D));}
+function mover(e){const t=tdo(e);
+if(arr==='i'){S=Math.max(0,Math.min(t,E-1));if(E-S>MAX)E=S+MAX;ir(S);}
+else if(arr==='f'){E=Math.min(D,Math.max(t,S+1));if(E-S>MAX)S=E-MAX;ir(Math.max(S,E-0.3));}
+else{ir(t);}}
+tr.addEventListener('pointerdown',function(e){const a=e.target.closest('.al');arr=a?(a.id==='hi'?'i':'f'):'c';tr.setPointerCapture(e.pointerId);if(!v.paused)v.pause();mover(e);e.preventDefault();});
+tr.addEventListener('pointermove',function(e){if(arr)mover(e);});
+['pointerup','pointercancel'].forEach(function(n){tr.addEventListener(n,function(){arr=null;});});
+document.querySelectorAll('.chips [data-d]').forEach(function(b){b.addEventListener('click',function(){const d=+b.dataset.d;E=Math.min(D,S+d);S=Math.max(0,E-d);if(E-S<1)E=Math.min(D,S+1);ir(S);});});
+$('b-ini').addEventListener('click',function(){S=Math.max(0,Math.min(v.currentTime,E-1));desenhar();});
+$('b-fim').addEventListener('click',function(){E=Math.min(D,Math.max(v.currentTime,S+1));if(E-S>MAX)E=S+MAX;desenhar();});
+document.querySelectorAll('input[name=enq]').forEach(function(r){r.addEventListener('change',function(){quadro();if(modo()==='blur')vbg.currentTime=v.currentTime;});});
+$('pos').addEventListener('input',quadro);
+$('vol').addEventListener('input',function(){const x=+$('vol').value;$('vol-t').textContent=x+'%';v.volume=Math.min(1,x/100);});
+const SITES={tiktok:'https://www.tiktok.com/upload',shorts:'https://studio.youtube.com/',reels:'https://www.instagram.com/'};
+const TAGS={tiktok:'Melhor momento da live! #kick #clips #fyp',shorts:'Melhor momento da live! #shorts #kick #clips',reels:'Melhor momento da live! #reels #kick #clips'};
+$('dest').addEventListener('change',function(){const d=$('dest').value;$('pub').hidden=!d;if(d){if(modo()==='original'){document.querySelector('input[name=enq][value=blur]').checked=true;quadro();}if(!$('leg').value||Object.values(TAGS).includes($('leg').value))$('leg').value=TAGS[d];$('abrir').href=SITES[d];}});
+$('copiar').addEventListener('click',async function(){try{await navigator.clipboard.writeText($('leg').value);$('copiar').textContent='Copiado ✓';}catch(_){$('leg').select();}});
+function limpar(){if(urlRes){URL.revokeObjectURL(urlRes);urlRes='';}$('res').hidden=true;$('res-v').removeAttribute('src');}
+$('descartar').addEventListener('click',limpar);
+$('exportar').addEventListener('click',async function(){const m=$('msg'),b=$('exportar');m.className='msg';m.textContent=$('dest').value&&E-S>60?'Dica: acima de 60 s alguns formatos podem recusar o vídeo.':'';v.pause();b.disabled=true;b.textContent='Gerando...';
+try{const r=await fetch('/api/editar/__JOB__/__N__',{method:'POST',credentials:'same-origin',headers:{'Content-Type':'application/json'},body:JSON.stringify({inicio:S,fim:E,enquadramento:modo(),posicao:$('pos').value/100,volume:$('vol').value/100})});
+if(!r.ok){let e='Não foi possível gerar o vídeo.';try{e=(await r.json()).erro||e;}catch(_){}throw new Error(e);}
+limpar();urlRes=URL.createObjectURL(await r.blob());$('res-v').src=urlRes;$('salvar').href=urlRes;$('salvar').download='clipe___N___editado.mp4';$('res').hidden=false;$('res').scrollIntoView({behavior:'smooth',block:'start'});m.className='msg ok';m.textContent='Confira a prévia e toque em "Salvar vídeo".';}
+catch(e){m.className='msg erro';m.textContent=e.message;}finally{b.disabled=false;b.textContent='Exportar';}});
+})();'''.replace("__JOB__", job_id).replace("__N__", str(n))
+    return _pagina_simples("", "Editor de clipe", corpo, script, _CSS_EDITOR)
+
+
+@app.route("/api/editar/<job_id>/<int:n>", methods=["POST"])
+@limitar("editar", 6)
+def api_editar(job_id, n):
+    arq = _arquivo_do_clipe(job_id, n) if RE_JOB_ID.match(job_id) else ""
+    if not arq:
+        return jsonify({"erro": "Clipe não encontrado (pode ter expirado)."}), 404
+    d = request.get_json(silent=True)
+    d = d if isinstance(d, dict) else {}
+    try:
+        ini, fim, pos = float(d.get("inicio", 0)), float(d.get("fim", 0)), float(d.get("posicao", 0.5))
+        vol = float(d.get("volume", 1.0))
+    except (TypeError, ValueError):
+        return jsonify({"erro": "Valores inválidos."}), 400
+    enq = d.get("enquadramento")
+    if enq not in ("original", "centro", "blur") or not all(math.isfinite(x) for x in (ini, fim, pos, vol)):
+        return jsonify({"erro": "Valores inválidos."}), 400
+    dur = fim - ini
+    if ini < 0 or dur < 1 or dur > 180:
+        return jsonify({"erro": "Escolha um trecho de 1 a 180 segundos."}), 400
+    pos = min(1.0, max(0.0, pos))
+    vol = min(2.0, max(0.0, vol))
+    cmd = ["ffmpeg", "-nostdin", "-y", "-loglevel", "error", "-ss", "%.3f" % ini, "-i", arq, "-t", "%.3f" % dur]
+    if enq == "centro":
+        cmd += ["-vf", "scale=1080:1920:force_original_aspect_ratio=increase,crop=1080:1920:(iw-1080)*%.4f:(ih-1920)/2,setsar=1" % pos]
+    elif enq == "blur":
+        cmd += ["-filter_complex",
+                "split[a][b];[a]scale=270:480:force_original_aspect_ratio=increase,crop=270:480,boxblur=6:2,scale=1080:1920[bg];"
+                "[b]scale=1080:1920:force_original_aspect_ratio=decrease[fg];[bg][fg]overlay=(W-w)/2:(H-h)/2,setsar=1"]
+    if abs(vol - 1.0) > 0.01:
+        cmd += ["-af", "volume=%.2f" % vol]
+    fd, saida = tempfile.mkstemp(suffix=".mp4", dir=BASE)
+    os.close(fd)
+    cmd += ["-c:v", "libx264", "-preset", "veryfast", "-crf", "23", "-pix_fmt", "yuv420p",
+            "-c:a", "aac", "-b:a", "128k", "-movflags", "+faststart", saida]
+    if not VAGAS_VERTICAL.acquire(timeout=90):
+        _remover_arquivo(saida)
+        return jsonify({"erro": "O servidor está ocupado com outras conversões. Tente de novo em instantes."}), 503
+    try:
+        r = subprocess.run(cmd, capture_output=True, timeout=240)
+        if r.returncode != 0 or not os.path.getsize(saida):
+            raise RuntimeError(r.stderr[-300:].decode("utf-8", "replace"))
+    except Exception:
+        log.exception("Falha ao editar o clipe %s/%s", job_id[:6], n)
+        _remover_arquivo(saida)
+        return jsonify({"erro": "Não foi possível gerar o vídeo com esses ajustes."}), 500
+    finally:
+        VAGAS_VERTICAL.release()
+    resp = Response(_enviar_e_apagar(saida), mimetype="video/mp4")
+    resp.headers["Content-Length"] = str(os.path.getsize(saida))
+    resp.headers["Content-Disposition"] = 'attachment; filename="clipe_%d_editado.mp4"' % n
+    return resp
+
+
+_canais_carregar()
+
+
+# ============================== CANAIS FAVORITOS ==============================
+ARQ_FAVORITOS = os.path.join(DADOS, "favoritos.json")
+FAVORITOS_MAX = 40
+_FAV_LOCK = threading.Lock()
+_FAV_STATUS = {}
+RE_CANAL_FAV = re.compile(r"^[A-Za-z0-9._-]{2,40}$")
+
+
+def _fav_todos():
+    try:
+        with open(ARQ_FAVORITOS, encoding="utf-8") as f:
+            r = json.load(f)
+        return r if isinstance(r, dict) else {}
+    except (OSError, ValueError):
+        return {}
+
+
+def _fav_normalizar(plataforma, valor):
+    if plataforma not in ("kick", "tiktok"):
+        return ""
+    valor = str(valor or "").strip()
+    m = re.search(r"(?:kick|tiktok)\.com/@?([^/?#\s]+)", valor, re.I)
+    canal = (m.group(1) if m else valor).lstrip("@").lower()
+    if not RE_CANAL_FAV.match(canal) or (plataforma == "kick" and "." in canal):
+        return ""
+    return canal
+
+
+def _fav_status(plat, canal):
+    chave = (plat, canal)
+    c = _FAV_STATUS.get(chave)
+    if c and time.time() - c[0] < 60:
+        return c[1]
+    r = {"status": "incerto", "viewers": None, "titulo": "", "thumb": "", "avatar": ""}
+    try:
+        if plat == "kick":
+            it = _consultar_canal({"canal": canal, "nome": canal})
+            r = {k: it.get(k) or r[k] for k in r}
+            r["viewers"], r["status"] = it.get("viewers"), it.get("status") or "incerto"
+        else:
+            it = _consultar_status_perfil_tiktok({"nome": canal, "usuario": canal})
+            r["status"], r["viewers"] = it.get("status") or "incerto", it.get("viewers")
+    except Exception:
+        log.warning("Status do favorito %s/%s indisponível", plat, canal)
+    if len(_FAV_STATUS) > 2000:
+        _FAV_STATUS.clear()
+    _FAV_STATUS[chave] = (time.time(), r)
+    return r
+
+
+@app.route("/api/favoritos", methods=["GET", "POST"])
+@limitar("favoritos", 40)
+def api_favoritos():
+    usuario = _auth_usuario_atual()
+    if not usuario:
+        return jsonify({"autenticado": False}), 401
+    uid = str(usuario["id"])
+    if request.method == "POST":
+        d = request.get_json(silent=True) if request.is_json else None
+        d = d if isinstance(d, dict) else {}
+        plat = d.get("plataforma")
+        canal = _fav_normalizar(plat, d.get("canal"))
+        if not canal:
+            return jsonify({"erro": "Canal inválido. Use o nome de usuário ou o link do canal."}), 400
+        with _FAV_LOCK:
+            todos = _fav_todos()
+            lista = todos.get(uid) or []
+            if any(f["plataforma"] == plat and f["canal"] == canal for f in lista):
+                return jsonify({"erro": "Esse canal já está nos seus favoritos."}), 409
+            if len(lista) >= FAVORITOS_MAX:
+                return jsonify({"erro": "Limite de %d favoritos atingido." % FAVORITOS_MAX}), 400
+            lista.append({"plataforma": plat, "canal": canal, "criado": int(time.time())})
+            todos[uid] = lista
+            _gravar_json_atomico(ARQ_FAVORITOS, todos)
+        return jsonify({"ok": True})
+    with _FAV_LOCK:
+        lista = list(_fav_todos().get(uid) or [])
+    if lista:
+        with ThreadPoolExecutor(max_workers=min(6, len(lista))) as ex:
+            estados = list(ex.map(lambda f: _fav_status(f["plataforma"], f["canal"]), lista))
+    else:
+        estados = []
+    itens = [dict(f, **e) for f, e in zip(lista, estados)]
+    return jsonify({"autenticado": True, "favoritos": itens, "limite": FAVORITOS_MAX})
+
+
+@app.route("/api/favoritos/<plataforma>/<canal>", methods=["DELETE"])
+@limitar("favoritos", 40)
+def api_favoritos_remover(plataforma, canal):
+    usuario = _auth_usuario_atual()
+    if not usuario:
+        return jsonify({"autenticado": False}), 401
+    uid = str(usuario["id"])
+    with _FAV_LOCK:
+        todos = _fav_todos()
+        lista = todos.get(uid) or []
+        nova = [f for f in lista if not (f["plataforma"] == plataforma and f["canal"] == canal.lower())]
+        todos[uid] = nova
+        _gravar_json_atomico(ARQ_FAVORITOS, todos)
+    return jsonify({"ok": True, "removido": len(lista) - len(nova)})
+
+
+_CSS_FAV = r'''
+.add{display:grid;gap:10px}.seg{display:grid;grid-template-columns:1fr 1fr;gap:8px}.seg button{background:#10131b;border:1px solid var(--borda);color:var(--mut)}.seg button.at{border-color:var(--acc);color:var(--texto);background:rgba(63,208,196,.14)}
+.linha{display:grid;grid-template-columns:1fr auto;gap:8px}.ord{display:flex;justify-content:flex-end;margin-top:10px}.ord select{width:auto;min-width:170px;min-height:40px}
+.favs{display:grid;gap:14px;grid-template-columns:repeat(auto-fill,minmax(min(100%,300px),1fr))}
+.fav{background:var(--surf);border:1px solid var(--borda);border-radius:18px;overflow:hidden}.fav.on{border-color:#2a6f69}
+.cap{position:relative;aspect-ratio:16/9;background:#0b0d13}.cap img{width:100%;height:100%;object-fit:cover;display:block}.cap p{position:absolute;left:0;right:0;bottom:0;margin:0;padding:22px 12px 10px;background:linear-gradient(transparent,rgba(0,0,0,.85));font-weight:650;font-size:.86rem}
+.id{display:flex;align-items:center;gap:12px;padding:14px}.av{width:46px;height:46px;border-radius:50%;background:#16302f;display:grid;place-items:center;font-weight:800;overflow:hidden;flex:none}.av img{width:100%;height:100%;object-fit:cover}
+.id b{display:block}.id small{color:var(--mut)}.pill{margin-left:auto;padding:6px 10px;border-radius:999px;font-size:.68rem;font-weight:800;letter-spacing:.05em;background:#2a2d38;color:var(--mut);white-space:nowrap}.pill.on{background:#e0634f;color:#fff}
+.acoes{display:grid;grid-template-columns:repeat(3,1fr);border-top:1px solid var(--borda)}.acoes a,.acoes button{min-height:48px;background:transparent;border:0;border-radius:0;color:var(--texto);text-decoration:none;display:flex;align-items:center;justify-content:center;font:inherit;font-size:.84rem;font-weight:650;cursor:pointer}.acoes>*+*{border-left:1px solid var(--borda)}
+'''
+
+
+@app.route("/favoritos")
+@limitar("fav_pg", 60)
+def pagina_favoritos():
+    corpo = '''<h1>Canais favoritos</h1><p class="sub">Monte sua lista de streamers e veja quem está ao vivo.</p>
+<div class="cartao add"><div class="seg"><button type="button" class="at" id="s-kick">Kick</button><button type="button" id="s-tiktok">TikTok</button></div>
+<div class="linha"><input id="canal" placeholder="Nome de usuário ou link do canal" autocomplete="off" autocapitalize="off" maxlength="120"><button type="button" id="add">Adicionar</button></div>
+<p class="msg" id="msg"></p><div class="ord"><select id="ord" aria-label="Ordenar"><option value="live">Ao vivo primeiro</option><option value="nome">Nome (A–Z)</option><option value="plat">Plataforma</option></select></div></div>
+<div class="favs" id="favs"></div><p class="msg" id="vazio"></p>'''
+    script = r'''(function(){const $=i=>document.getElementById(i);let plat='kick',lista=[],logado=false;
+const NOME={kick:'Kick',tiktok:'TikTok'};
+function msg(t,c){const m=$('msg');m.className='msg '+(c||'');m.textContent=t||'';}
+['kick','tiktok'].forEach(function(p){$('s-'+p).addEventListener('click',function(){plat=p;$('s-kick').classList.toggle('at',p==='kick');$('s-tiktok').classList.toggle('at',p==='tiktok');});});
+function desenhar(){const o=$('ord').value,box=$('favs');box.replaceChildren();
+const L=lista.slice().sort(function(a,b){const la=a.status==='online'?0:1,lb=b.status==='online'?0:1;
+if(o==='nome')return a.canal.localeCompare(b.canal);if(o==='plat')return a.plataforma.localeCompare(b.plataforma)||a.canal.localeCompare(b.canal);
+return la-lb||(b.viewers||0)-(a.viewers||0)||a.canal.localeCompare(b.canal);});
+$('vazio').textContent=logado&&!L.length?'Você ainda não tem favoritos. Adicione um canal acima.':'';
+L.forEach(function(f){const on=f.status==='online',c=document.createElement('div');c.className='fav'+(on?' on':'');
+if(on&&f.thumb){const cap=document.createElement('div');cap.className='cap';const im=document.createElement('img');im.src=f.thumb;im.alt='';im.loading='lazy';im.referrerPolicy='no-referrer';cap.appendChild(im);if(f.titulo){const p=document.createElement('p');p.textContent=f.titulo;cap.appendChild(p);}c.appendChild(cap);}
+const id=document.createElement('div');id.className='id';const av=document.createElement('div');av.className='av';
+if(f.avatar){const im=document.createElement('img');im.src=f.avatar;im.alt='';im.referrerPolicy='no-referrer';av.appendChild(im);}else{av.textContent=f.canal.charAt(0).toUpperCase();}
+const tx=document.createElement('div');const b=document.createElement('b');b.textContent=f.canal;const s=document.createElement('small');s.textContent=NOME[f.plataforma]+(on&&f.viewers!=null?' · '+f.viewers+' espectadores':'');tx.append(b,s);
+const pill=document.createElement('span');pill.className='pill'+(on?' on':'');pill.textContent=(on?'EM LIVE':f.status==='offline'?'OFFLINE':'INDISPONÍVEL')+' · '+NOME[f.plataforma].toUpperCase();
+id.append(av,tx,pill);c.appendChild(id);
+const ac=document.createElement('div');ac.className='acoes';
+const a1=document.createElement('a');a1.href='/?clipar='+f.plataforma+':'+encodeURIComponent(f.canal);a1.textContent='Clipar';
+const a2=document.createElement('a');a2.href=f.plataforma==='tiktok'?'https://www.tiktok.com/@'+encodeURIComponent(f.canal):'https://kick.com/'+encodeURIComponent(f.canal);a2.target='_blank';a2.rel='noopener';a2.textContent='Abrir';
+const bt=document.createElement('button');bt.type='button';bt.textContent='Remover';bt.addEventListener('click',async function(){if(!confirm('Remover '+f.canal+' dos favoritos?'))return;await fetch('/api/favoritos/'+f.plataforma+'/'+encodeURIComponent(f.canal),{method:'DELETE',credentials:'same-origin'});carregar();});
+ac.append(a1,a2,bt);c.appendChild(ac);box.appendChild(c);});}
+async function carregar(){try{const r=await fetch('/api/favoritos',{credentials:'same-origin',cache:'no-store'});
+if(r.status===401){logado=false;$('vazio').textContent='';const a=document.createElement('a');a.className='btn';a.href='/conta?proxima=/favoritos';a.textContent='Entrar para ter seus favoritos';$('vazio').appendChild(a);return;}
+const d=await r.json();logado=true;lista=d.favoritos||[];desenhar();}catch(_){$('vazio').textContent='Não foi possível carregar seus favoritos.';}}
+$('add').addEventListener('click',async function(){const b=$('add');b.disabled=true;msg('');
+try{const r=await fetch('/api/favoritos',{method:'POST',credentials:'same-origin',headers:{'Content-Type':'application/json'},body:JSON.stringify({plataforma:plat,canal:$('canal').value})});
+const j=await r.json();if(!r.ok)throw new Error(j.erro||(r.status===401?'Entre na conta para adicionar favoritos.':'Falha ao adicionar.'));
+$('canal').value='';msg('Canal adicionado ✓','ok');carregar();}catch(e){msg(e.message,'erro');}finally{b.disabled=false;}});
+$('canal').addEventListener('keydown',function(e){if(e.key==='Enter')$('add').click();});$('ord').addEventListener('change',desenhar);
+carregar();setInterval(function(){if(!document.hidden&&logado)carregar();},60000);})();'''
+    return _pagina_simples("/favoritos", "Canais favoritos", corpo, script, _CSS_FAV)
+
+
+# ============================== PAINEL ADMINISTRATIVO ==============================
+ARQ_BLOQUEADOS = os.path.join(DADOS, "bloqueados.json")
+_BLOQ_CACHE = {"mtime": None, "ids": frozenset()}
+_ERROS_RECENTES = collections.deque(maxlen=300)
+_ERROS_LOCK = threading.Lock()
+_ADMIN_USUARIOS_CACHE = {"ate": 0, "lista": None}
+RE_UUID = re.compile(r"^[0-9a-fA-F-]{20,40}$")
+
+
+class _ErroHandler(logging.Handler):
+    def emit(self, record):
+        try:
+            txt = record.getMessage()
+            if record.exc_info and record.exc_info[0]:
+                txt += " | " + record.exc_info[0].__name__ + ": " + str(record.exc_info[1])
+            with _ERROS_LOCK:
+                _ERROS_RECENTES.append({"ts": int(record.created), "nivel": record.levelname,
+                                        "msg": txt[:400], "onde": "%s:%d" % (record.funcName, record.lineno)})
+        except Exception:
+            pass
+
+
+_h_erros = _ErroHandler(level=logging.WARNING)
+log.addHandler(_h_erros)
+
+
+def _eh_bloqueado(uid):
+    try:
+        mt = os.path.getmtime(ARQ_BLOQUEADOS)
+    except OSError:
+        return False
+    if _BLOQ_CACHE["mtime"] != mt:
+        try:
+            with open(ARQ_BLOQUEADOS, encoding="utf-8") as f:
+                ids = frozenset(str(x) for x in json.load(f))
+        except (OSError, ValueError, TypeError):
+            ids = frozenset()
+        _BLOQ_CACHE.update(mtime=mt, ids=ids)
+    return str(uid) in _BLOQ_CACHE["ids"]
+
+
+def _supabase_admin_usuarios():
+    if not (SUPABASE_URL and SUPABASE_SERVICE_ROLE_KEY):
+        return None
+    agora = time.time()
+    if _ADMIN_USUARIOS_CACHE["lista"] is not None and agora < _ADMIN_USUARIOS_CACHE["ate"]:
+        return _ADMIN_USUARIOS_CACHE["lista"]
+    req = Request(SUPABASE_URL + "/auth/v1/admin/users?page=1&per_page=200", headers={
+        "apikey": SUPABASE_SERVICE_ROLE_KEY, "Authorization": "Bearer " + SUPABASE_SERVICE_ROLE_KEY})
+    try:
+        with urlopen(req, timeout=20) as r:
+            d = json.loads(r.read(3_000_000).decode("utf-8"))
+        lista = d.get("users") if isinstance(d, dict) else d
+        lista = lista if isinstance(lista, list) else []
+    except Exception:
+        log.warning("Não foi possível listar os usuários no Supabase")
+        return None
+    _ADMIN_USUARIOS_CACHE.update(ate=agora + 30, lista=lista)
+    return lista
+
+
+def _historico_por_usuario():
+    por = {}
+    try:
+        with _HIST_LOCK:
+            with open(ARQ_HISTORICO, encoding="utf-8") as f:
+                linhas = f.readlines()
+    except OSError:
+        return por
+    for linha in linhas:
+        try:
+            r = json.loads(linha)
+        except ValueError:
+            continue
+        uid = str(r.get("user_id") or "")
+        if not uid:
+            continue
+        x = por.setdefault(uid, {"jobs": 0, "clipes": 0, "falhas": 0, "ultimo_job": 0})
+        x["jobs"] += 1
+        x["clipes"] += int(r.get("clipes") or 0)
+        x["falhas"] += 1 if r.get("resultado") == "erro" else 0
+        x["ultimo_job"] = max(x["ultimo_job"], int(r.get("inicio") or 0))
+    return por
+
+
+def _admin_ou_resposta():
+    return _exigir_admin()
+
+
+@app.route("/api/admin/usuarios")
+@limitar("adm_us", 60)
+def api_admin_usuarios():
+    bloqueio = _admin_ou_resposta()
+    if bloqueio:
+        return bloqueio
+    lista = _supabase_admin_usuarios()
+    if lista is None:
+        return jsonify({"configurado": bool(SUPABASE_URL and SUPABASE_SERVICE_ROLE_KEY), "usuarios": []})
+    uso = _historico_por_usuario()
+    favs = _fav_todos()
+    saida = []
+    for u in lista:
+        uid = str(u.get("id") or "")
+        x = uso.get(uid, {})
+        saida.append({"id": uid, "email": u.get("email") or "", "criado": u.get("created_at") or "",
+                      "ultimo_login": u.get("last_sign_in_at") or "", "confirmado": bool(u.get("email_confirmed_at") or u.get("confirmed_at")),
+                      "bloqueado": _eh_bloqueado(uid), "jobs": x.get("jobs", 0), "clipes": x.get("clipes", 0),
+                      "falhas": x.get("falhas", 0), "ultimo_job": x.get("ultimo_job", 0), "favoritos": len(favs.get(uid) or [])})
+    saida.sort(key=lambda u: u["criado"], reverse=True)
+    return jsonify({"configurado": True, "usuarios": saida})
+
+
+@app.route("/api/admin/usuarios/<uid>/bloqueio", methods=["POST"])
+@limitar("adm_bloq", 20)
+def api_admin_bloqueio(uid):
+    bloqueio = _admin_ou_resposta()
+    if bloqueio:
+        return bloqueio
+    d = request.get_json(silent=True) if request.is_json else None
+    if not RE_UUID.match(uid) or not isinstance(d, dict) or not isinstance(d.get("bloqueado"), bool):
+        return jsonify({"erro": "Pedido inválido."}), 400
+    with _PREFS_LOCK:
+        try:
+            with open(ARQ_BLOQUEADOS, encoding="utf-8") as f:
+                ids = {str(x) for x in json.load(f)}
+        except (OSError, ValueError, TypeError):
+            ids = set()
+        (ids.add if d["bloqueado"] else ids.discard)(uid)
+        _gravar_json_atomico(ARQ_BLOQUEADOS, sorted(ids))
+    _BLOQ_CACHE["mtime"] = None
+    log.warning("Admin %s o usuário %s", "bloqueou" if d["bloqueado"] else "desbloqueou", uid[:8])
+    return jsonify({"ok": True, "bloqueado": d["bloqueado"]})
+
+
+@app.route("/api/admin/processamento")
+@limitar("adm_pr", 90)
+def api_admin_processamento():
+    bloqueio = _admin_ou_resposta()
+    if bloqueio:
+        return bloqueio
+    agora = time.time()
+    emails = {str(u.get("id")): u.get("email") or "" for u in (_ADMIN_USUARIOS_CACHE["lista"] or [])}
+    jobs, contagem = [], {}
+    with JOBS_LOCK:
+        for k, j in JOBS.items():
+            est = j.get("estado") or "?"
+            contagem[est] = contagem.get(est, 0) + 1
+            jobs.append({"job": k[:8], "estado": est, "ativo": bool(job_ativo(j)), "modo": j.get("modo_exec") or j.get("modo") or "",
+                         "plataforma": j.get("plataforma") or "", "canal": j.get("canal") or "",
+                         "usuario": emails.get(str(j.get("user_id")), "visitante" if not j.get("user_id") else str(j.get("user_id"))[:8]),
+                         "clipes": int(j.get("clipes") or 0), "msg": str(j.get("msg") or "")[:90],
+                         "idade_s": int(max(0, agora - float(j.get("atualizado") or agora)))})
+    jobs.sort(key=lambda x: (not x["ativo"], x["idade_s"]))
+    try:
+        disco = _bytes_em_uso() // (1024 * 1024)
+    except Exception:
+        disco = None
+    return jsonify({"jobs": jobs[:80], "contagem": contagem, "ativos": sum(1 for x in jobs if x["ativo"]),
+                    "disco_mb": disco, "disco_max_mb": MAX_DISCO_MB})
+
+
+@app.route("/api/admin/erros")
+@limitar("adm_er", 90)
+def api_admin_erros():
+    bloqueio = _admin_ou_resposta()
+    if bloqueio:
+        return bloqueio
+    with _ERROS_LOCK:
+        itens = list(_ERROS_RECENTES)
+    dia = time.time() - 86400
+    return jsonify({"erros": list(reversed(itens))[:150], "erros_24h": sum(1 for e in itens if e["nivel"] != "WARNING" and e["ts"] >= dia),
+                    "avisos_24h": sum(1 for e in itens if e["nivel"] == "WARNING" and e["ts"] >= dia)})
+
+
+_CSS_ADMIN = r'''
+.abas{display:flex;gap:8px;flex-wrap:wrap;margin:6px 0 14px}.abas button{min-height:42px;background:#10131b;border:1px solid var(--borda);color:var(--mut);padding:0 16px}.abas button.at{background:#1d3d2c;border-color:#3fd0c4;color:#3fd0c4}
+.res{display:grid;gap:12px;grid-template-columns:repeat(auto-fit,minmax(min(100%,200px),1fr));margin-bottom:14px}
+.barra{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:12px}.barra input{flex:1;min-width:180px}.barra select{width:auto}
+.us{display:grid;gap:14px;grid-template-columns:repeat(auto-fill,minmax(min(100%,300px),1fr))}.u{background:var(--surf);border:1px solid var(--borda);border-radius:16px;padding:16px;text-align:center}
+.u .av{width:56px;height:56px;border-radius:50%;background:#1d3d2c;color:#3fd0c4;display:grid;place-items:center;font-weight:800;font-size:1.3rem;margin:0 auto 8px}.u b{display:block;overflow-wrap:anywhere}.u small{color:var(--mut);display:block}
+.st{display:inline-block;margin:8px 0;padding:4px 10px;border-radius:8px;font-size:.72rem;font-weight:700;background:#1d3d2c;color:#3fd0c4}.st.b{background:#46211c;color:#f0b4a8}.st.p{background:#3a2f12;color:#e5ad4d}
+.mt{display:grid;grid-template-columns:repeat(3,1fr);gap:6px;margin:10px 0;font-size:.74rem;color:var(--mut)}.mt b{display:block;color:var(--texto);font-size:1rem}
+.u button{width:100%}.u button.b{background:#46211c;color:#f0b4a8}.tag{padding:3px 8px;border-radius:6px;font-size:.7rem;font-weight:700;background:#232838}.tag.e{background:#46211c;color:#f0b4a8}.tag.w{background:#3a2f12;color:#e5ad4d}
+td.m{white-space:normal;min-width:260px;color:var(--mut)}
+'''
+
+
+@app.route("/admin/painel")
+@limitar("adm_pg", 30)
+def pagina_admin_painel():
+    bloqueio = _admin_ou_resposta()
+    if bloqueio:
+        return bloqueio
+    corpo = '''<h1>Painel administrativo</h1><p class="sub">Usuários, processamento e erros do sistema. <span id="atu">Atualizando...</span></p>
+<div class="res"><div class="cartao"><span class="t">USUÁRIOS</span><strong class="n" id="r-us">—</strong></div><div class="cartao"><span class="t">BLOQUEADOS</span><strong class="n" id="r-bl">—</strong></div><div class="cartao"><span class="t">PROCESSANDO AGORA</span><strong class="n" id="r-pr">—</strong></div><div class="cartao"><span class="t">ERROS (24 H)</span><strong class="n" id="r-er">—</strong></div></div>
+<div class="abas"><button type="button" class="at" data-a="us">Usuários</button><button type="button" data-a="pr">Processamento</button><button type="button" data-a="er">Erros</button></div>
+<section id="a-us"><div class="barra"><input id="busca" placeholder="Buscar por e-mail..." autocomplete="off"><select id="filtro"><option value="">Todos</option><option value="bloq">Bloqueados</option><option value="sem">Sem confirmação</option><option value="ativos">Com clipagens</option></select></div><div class="us" id="us"></div><p class="msg" id="us-msg"></p></section>
+<section id="a-pr" hidden><p class="msg" id="disco"></p><div class="cartao rolar"><table><thead><tr><th>Job</th><th>Estado</th><th>Tipo</th><th>Canal</th><th>Usuário</th><th>Clipes</th><th>Mensagem</th><th>Há</th></tr></thead><tbody id="pr"></tbody></table></div></section>
+<section id="a-er" hidden><div class="barra"><select id="nivel"><option value="">Erros e avisos</option><option value="erro">Só erros</option><option value="aviso">Só avisos</option></select></div><div class="cartao rolar"><table><thead><tr><th>Quando</th><th>Nível</th><th>Onde</th><th>Mensagem</th></tr></thead><tbody id="er"></tbody></table></div><p class="msg" id="er-msg"></p></section>'''
+    script = r'''(function(){const $=i=>document.getElementById(i);let usuarios=[],erros=[],aba='us';
+const get=async u=>{const r=await fetch(u,{credentials:'same-origin',cache:'no-store'});if(!r.ok)throw new Error(r.status);return r.json();};
+const D=s=>s?new Date(s).toLocaleDateString('pt-BR'):'—';const DH=t=>t?new Date(t*1000).toLocaleString('pt-BR',{day:'2-digit',month:'2-digit',hour:'2-digit',minute:'2-digit',second:'2-digit'}):'—';
+const idade=s=>s<90?s+' s':s<5400?Math.round(s/60)+' min':Math.round(s/3600)+' h';
+function td(tr,t,c){const x=document.createElement('td');x.textContent=t;if(c)x.className=c;tr.appendChild(x);return x;}
+document.querySelectorAll('.abas button').forEach(function(b){b.addEventListener('click',function(){aba=b.dataset.a;document.querySelectorAll('.abas button').forEach(function(x){x.classList.toggle('at',x===b);});['us','pr','er'].forEach(function(a){$('a-'+a).hidden=a!==aba;});});});
+function cartoes(){const box=$('us');box.replaceChildren();const q=$('busca').value.trim().toLowerCase(),f=$('filtro').value;
+const L=usuarios.filter(function(u){return(!q||u.email.toLowerCase().includes(q))&&(!f||(f==='bloq'&&u.bloqueado)||(f==='sem'&&!u.confirmado)||(f==='ativos'&&u.jobs>0));});
+L.forEach(function(u){const c=document.createElement('div');c.className='u';const av=document.createElement('div');av.className='av';av.textContent=(u.email||'?').charAt(0).toUpperCase();
+const b=document.createElement('b');b.textContent=u.email||u.id;const s1=document.createElement('small');s1.textContent='Cadastro: '+D(u.criado);const s2=document.createElement('small');s2.textContent='Último acesso: '+D(u.ultimo_login);
+const st=document.createElement('span');st.className='st'+(u.bloqueado?' b':!u.confirmado?' p':'');st.textContent=u.bloqueado?'Bloqueado':!u.confirmado?'Sem confirmação':'Ativo';
+const mt=document.createElement('div');mt.className='mt';[['Clipagens',u.jobs],['Clipes',u.clipes],['Favoritos',u.favoritos]].forEach(function(p){const d=document.createElement('div');const n=document.createElement('b');n.textContent=p[1];d.append(n,p[0]);mt.appendChild(d);});
+const bt=document.createElement('button');bt.type='button';bt.className=u.bloqueado?'sec':'b';bt.textContent=u.bloqueado?'Desbloquear':'Bloquear';
+bt.addEventListener('click',async function(){if(!u.bloqueado&&!confirm('Bloquear '+u.email+'? A pessoa perde o acesso à conta.'))return;bt.disabled=true;
+try{const r=await fetch('/api/admin/usuarios/'+encodeURIComponent(u.id)+'/bloqueio',{method:'POST',credentials:'same-origin',headers:{'Content-Type':'application/json'},body:JSON.stringify({bloqueado:!u.bloqueado})});if(!r.ok)throw 0;await carregarUsuarios();}catch(_){alert('Não foi possível alterar o bloqueio.');bt.disabled=false;}});
+c.append(av,b,s1,s2,st,mt,bt);box.appendChild(c);});
+$('us-msg').textContent=L.length?'':'Nenhum usuário encontrado.';}
+async function carregarUsuarios(){try{const d=await get('/api/admin/usuarios');if(!d.configurado){$('us-msg').textContent='Configure SUPABASE_URL e SUPABASE_SERVICE_ROLE_KEY para listar os usuários.';return;}
+usuarios=d.usuarios;$('r-us').textContent=usuarios.length;$('r-bl').textContent=usuarios.filter(function(u){return u.bloqueado;}).length;cartoes();}catch(_){$('us-msg').textContent='Não foi possível carregar os usuários.';}}
+async function carregarProc(){try{const d=await get('/api/admin/processamento');$('r-pr').textContent=d.ativos;
+$('disco').textContent=d.disco_mb==null?'':'Disco dos clipes: '+d.disco_mb+' MB'+(d.disco_max_mb?' de '+d.disco_max_mb+' MB':'')+' · Jobs na memória: '+Object.entries(d.contagem).map(function(e){return e[0]+' '+e[1];}).join(', ');
+const tb=$('pr');tb.replaceChildren();d.jobs.forEach(function(j){const tr=document.createElement('tr');td(tr,j.job);td(tr,j.estado+(j.ativo?' ●':''));td(tr,j.modo||'—');td(tr,(j.plataforma?j.plataforma+' · ':'')+(j.canal||'—'));td(tr,j.usuario);td(tr,String(j.clipes));td(tr,j.msg||'—','m');td(tr,idade(j.idade_s));tb.appendChild(tr);});}catch(_){}}
+function desenharErros(){const tb=$('er');tb.replaceChildren();const n=$('nivel').value;const L=erros.filter(function(e){return!n||(n==='aviso')===(e.nivel==='WARNING');});
+L.forEach(function(e){const tr=document.createElement('tr');td(tr,DH(e.ts));const t=td(tr,'');const sp=document.createElement('span');sp.className='tag '+(e.nivel==='WARNING'?'w':'e');sp.textContent=e.nivel==='WARNING'?'AVISO':'ERRO';t.appendChild(sp);td(tr,e.onde);td(tr,e.msg,'m');tb.appendChild(tr);});$('er-msg').textContent=L.length?'':'Nenhum registro desde que o servidor iniciou.';}
+$('nivel').addEventListener('change',desenharErros);$('busca').addEventListener('input',cartoes);$('filtro').addEventListener('change',cartoes);
+async function carregarErros(){try{const d=await get('/api/admin/erros');erros=d.erros;$('r-er').textContent=d.erros_24h;desenharErros();}catch(_){}}
+async function ciclo(){await Promise.all([carregarProc(),carregarErros()]);$('atu').textContent='Atualizado às '+new Date().toLocaleTimeString('pt-BR');}
+carregarUsuarios();ciclo();setInterval(function(){if(!document.hidden)ciclo();},6000);setInterval(function(){if(!document.hidden)carregarUsuarios();},60000);})();'''
+    return _pagina_simples("", "Painel administrativo", corpo, script, _CSS_ADMIN)
+
+
+@app.route("/api/analise/<job_id>")
+@limitar("analise", 30)
+def api_analise(job_id):
+    """Dados reais da análise: chat por minuto, picos escolhidos e força de cada um frente à live."""
+    if not RE_JOB_ID.match(job_id):
+        return jsonify({"erro": "Não encontrada."}), 404
+    with JOBS_LOCK:
+        j = JOBS.get(job_id)
+        if not j or not j.get("picos") or not j.get("dur_s"):
+            return jsonify({"erro": "Análise indisponível para esta tarefa."}), 404
+        dur, tam = int(j["dur_s"]), int(j.get("tamanho_clipe") or 30)
+        titulo, canal = str(j.get("titulo_live") or ""), str(j.get("canal") or "")
+        picos = [(int(a), int(b)) for a, b in j["picos"]]
+        tempos = [m["t"] for m in (j.get("chat_mensagens") or []) if isinstance(m, dict) and "t" in m]
+        inicios = dict(j.get("inicios") or {})
+        n_clipes = int(j.get("clipes") or 0)
+    minutos = max(1, (dur + 59) // 60)
+    hist = [0] * minutos
+    for t in tempos:
+        i = int(t) // 60
+        if 0 <= i < minutos:
+            hist[i] += 1
+    cobertos = sum(1 for x in hist if x > 0) or 1
+    media_30s = max(0.5, len(tempos) / cobertos / 2)          # msgs por 30 s nos minutos que tiveram chat lido
+    topo = max(1, picos[0][1])
+    cands = []
+    for n in range(1, n_clipes + 1):
+        ini = inicios.get(n - 1, inicios.get(str(n - 1)))
+        if ini is None or not _arquivo_do_clipe(job_id, n):
+            continue
+        rank, score = next(((r + 1, s) for r, (a, s) in enumerate(picos) if a == int(ini)), (None, 0))
+        cands.append({"n": n, "ini": int(ini), "fim": int(ini) + tam, "msgs": score, "rank": rank,
+                      "nota": round(100 * score / topo), "intensidade": round(score / media_30s, 1)})
+    return jsonify({"duracao_s": dur, "titulo": titulo, "canal": canal, "mensagens": len(tempos), "pico_min": max(hist),
+                    "hist": hist, "total_picos": len(picos), "candidatos": cands,
+                    "nota_media": round(sum(c["nota"] for c in cands) / len(cands)) if cands else 0,
+                    "maior_intensidade": max((c["intensidade"] for c in cands), default=0)})
+
+
+_CSS_ANALISE = r'''
+main{max-width:1240px}
+.top{display:flex;justify-content:space-between;align-items:flex-end;gap:12px;flex-wrap:wrap;margin-bottom:16px}.top h1{margin:0 0 2px}
+.cards{display:grid;gap:12px;grid-template-columns:repeat(auto-fit,minmax(min(100%,170px),1fr));margin-bottom:14px}
+.cards .cartao{margin:0}.cards strong.n{font-size:1.7rem}.cards small{color:var(--mut);display:block;margin-top:2px}
+.graf{padding:14px 14px 8px}.graf h3,.lado h3,.lista h3{margin:0 0 10px;font-size:.78rem;letter-spacing:.06em;color:var(--mut);font-weight:700}
+#graf{width:100%;height:140px;display:block}.bar{fill:rgba(63,208,196,.45)}.jan{fill:rgba(63,208,196,.16);stroke:var(--acc);stroke-width:1}.marca{cursor:pointer}.marca.at .jan{fill:rgba(63,208,196,.34)}.marca text{fill:var(--texto);font-size:11px;font-weight:700;text-anchor:middle}
+.eixo{display:flex;justify-content:space-between;color:var(--mut);font-size:.72rem;margin-top:4px}
+.ana{display:grid;gap:14px;grid-template-columns:minmax(0,1fr)}
+@media(min-width:1000px){.ana{grid-template-columns:300px minmax(0,1fr) 290px}.ana .lista{grid-column:1;grid-row:1}.ana .centro{grid-column:2;grid-row:1}.ana .lado{grid-column:3;grid-row:1}}
+@media(max-width:999px){.ana .centro{order:1}.ana .lado{order:2}.ana .lista{order:3}}
+.lista,.lado,.centro{background:var(--surf);border:1px solid var(--borda);border-radius:16px;padding:14px}
+.it{display:grid;grid-template-columns:96px 1fr;gap:10px;width:100%;text-align:left;background:transparent;border:1px solid var(--borda);border-radius:12px;padding:8px;margin-bottom:8px;color:var(--texto);min-height:0;font-weight:500}
+.it.at{border-color:var(--acc);background:rgba(63,208,196,.08)}.it img{width:96px;height:60px;object-fit:cover;border-radius:8px;background:#0b0d13}
+.it b{display:block;font-size:.88rem}.it small{color:var(--mut);font-variant-numeric:tabular-nums}.it .nb{height:4px;border-radius:2px;background:var(--borda);margin-top:6px;overflow:hidden}.it .nb i{display:block;height:100%;background:var(--acc)}
+.it .tg{display:inline-block;font-size:.66rem;font-weight:800;padding:1px 6px;border-radius:5px;background:var(--acc);color:#04141a;margin-right:6px}
+.centro video{width:100%;max-height:56vh;background:#000;border-radius:12px}.centro h2{font-size:1.05rem;margin:0 0 10px}
+.nota{font-size:3rem;font-weight:800;line-height:1;color:var(--acc)}.nota small{font-size:1rem;color:var(--mut);font-weight:600}
+.mot{list-style:none;padding:0;margin:14px 0;display:grid;gap:10px}.mot li{font-size:.86rem;color:var(--mut);border-left:2px solid var(--acc);padding-left:10px}.mot b{color:var(--texto)}
+.lado .btn,.lado button{width:100%;margin-top:8px}.sub2{color:var(--mut);font-size:.8rem;margin:10px 0 0}
+'''
+
+
+@app.route("/analise/<job_id>")
+@limitar("analise_pg", 60)
+def pagina_analise(job_id):
+    if not RE_JOB_ID.match(job_id):
+        return "Análise não encontrada.", 404
+    corpo = '''<div class="top"><div><h1>Análise da live</h1><p class="sub" id="sub">Carregando...</p></div></div>
+<div class="cards" id="cards"></div>
+<div class="cartao graf"><h3>ATIVIDADE DO CHAT</h3><svg id="graf" viewBox="0 0 1000 140" preserveAspectRatio="none" role="img" aria-label="Mensagens do chat ao longo da live"></svg><div class="eixo" id="eixo"></div></div>
+<div class="ana"><div class="lista"><h3>MOMENTOS ESCOLHIDOS</h3><div id="lista"></div></div>
+<div class="centro"><h2 id="vt">—</h2><video id="v" controls playsinline preload="metadata"></video></div>
+<div class="lado"><h3>FORÇA DO MOMENTO</h3><div class="nota"><span id="nota">—</span><small> /100</small></div><ul class="mot" id="mot"></ul>
+<a class="btn" id="editar">Editar este clipe</a><a class="btn sec" id="baixar">Baixar clipe</a>
+<p class="sub2">A nota compara as mensagens do chat nesse trecho com o melhor momento da live. A intensidade mostra quantas vezes o chat ficou acima da média.</p></div></div>
+<p class="msg" id="msg"></p>'''
+    script = r'''(async function(){const $=i=>document.getElementById(i),JOB='__JOB__';
+const H=s=>{s=Math.max(0,Math.round(s));const h=Math.floor(s/3600),m=Math.floor(s%3600/60),x=s%60;return(h?String(h).padStart(2,'0')+':':'')+String(m).padStart(2,'0')+':'+String(x).padStart(2,'0');};
+let d;try{const r=await fetch('/api/analise/'+JOB,{cache:'no-store'});if(!r.ok)throw 0;d=await r.json();}catch(_){$('sub').textContent='';$('msg').textContent='Análise indisponível. Ela existe enquanto os clipes dessa tarefa não expiram.';return;}
+$('sub').textContent=(d.canal?'@'+d.canal+' · ':'')+(d.titulo||'Melhores momentos pelo chat');
+[['MOMENTOS',String(d.candidatos.length),'de '+d.total_picos+' picos achados'],['NOTA MÉDIA',String(d.nota_media),'de 100'],['MAIOR INTENSIDADE',d.maior_intensidade+'×','sobre a média do chat'],['MENSAGENS LIDAS',d.mensagens.toLocaleString('pt-BR'),'pico de '+d.pico_min+' por minuto'],['DURAÇÃO DA LIVE',H(d.duracao_s),'']].forEach(function(c){const e=document.createElement('div');e.className='cartao';const a=document.createElement('span');a.className='t';a.textContent=c[0];const b=document.createElement('strong');b.className='n';b.textContent=c[1];const s=document.createElement('small');s.textContent=c[2];e.append(a,b,s);$('cards').appendChild(e);});
+const NS='http://www.w3.org/2000/svg',W=1000,HH=140,svg=$('graf'),B=Math.max(1,Math.ceil(d.hist.length/300)),bars=[];
+for(let i=0;i<d.hist.length;i+=B){const p=d.hist.slice(i,i+B);bars.push(p.reduce((a,b)=>a+b,0)/p.length);}
+const mx=Math.max(1,Math.max.apply(null,bars)),bw=W/bars.length;
+bars.forEach(function(v,i){const h=Math.round(v/mx*(HH-26));const r=document.createElementNS(NS,'rect');r.setAttribute('x',i*bw+.5);r.setAttribute('y',HH-h);r.setAttribute('width',Math.max(1,bw-1));r.setAttribute('height',h);r.setAttribute('class','bar');svg.appendChild(r);});
+const marcas={};d.candidatos.slice().sort((a,b)=>a.ini-b.ini).forEach(function(c,i){c.ord=i+1;const x=c.ini/d.duracao_s*W,w=Math.max(8,(c.fim-c.ini)/d.duracao_s*W),g=document.createElementNS(NS,'g');g.setAttribute('class','marca');
+const r=document.createElementNS(NS,'rect');r.setAttribute('x',x);r.setAttribute('y',0);r.setAttribute('width',w);r.setAttribute('height',HH);r.setAttribute('class','jan');
+const t=document.createElementNS(NS,'text');t.setAttribute('x',x+w/2);t.setAttribute('y',14);t.textContent=c.ord;g.append(r,t);g.addEventListener('click',function(){sel(c.n);});svg.appendChild(g);marcas[c.n]=g;});
+[0,.25,.5,.75,1].forEach(function(f){const s=document.createElement('span');s.textContent=H(d.duracao_s*f);$('eixo').appendChild(s);});
+const itens={};d.candidatos.slice().sort((a,b)=>b.nota-a.nota||a.ini-b.ini).forEach(function(c,i){const b=document.createElement('button');b.type='button';b.className='it';
+const im=document.createElement('img');im.alt='';im.loading='lazy';im.src='/thumb/'+JOB+'/'+c.n;im.addEventListener('error',function(){im.style.visibility='hidden';});
+const w=document.createElement('div');const t=document.createElement('b');if(i===0){const tg=document.createElement('span');tg.className='tg';tg.textContent='TOP';t.appendChild(tg);}t.appendChild(document.createTextNode('Momento '+c.ord));
+const s=document.createElement('small');s.textContent=H(c.ini)+' – '+H(c.fim)+' · '+c.nota;const nb=document.createElement('div');nb.className='nb';const ni=document.createElement('i');ni.style.width=c.nota+'%';nb.appendChild(ni);w.append(t,s,nb);b.append(im,w);b.addEventListener('click',function(){sel(c.n);});$('lista').appendChild(b);itens[c.n]=b;});
+function sel(n){const c=d.candidatos.find(x=>x.n===n);if(!c)return;Object.keys(itens).forEach(function(k){itens[k].classList.toggle('at',+k===n);marcas[k].classList.toggle('at',+k===n);});
+$('vt').textContent='Momento '+c.ord+' · '+H(c.ini)+' – '+H(c.fim);const v=$('v');v.src='/ver/'+JOB+'/'+n;v.load();$('nota').textContent=c.nota;
+const m=$('mot');m.replaceChildren();[['Chat: ',c.msgs+' mensagens em 30 s ('+c.intensidade+'× a média da live)'],['Ranking: ',c.rank?('#'+c.rank+' entre '+d.total_picos+' picos'):'fora do ranking'],['Na live: ',H(c.ini)+' a '+H(c.fim)+' ('+(c.fim-c.ini)+' s)']].forEach(function(p){const li=document.createElement('li');const b=document.createElement('b');b.textContent=p[0];li.append(b,document.createTextNode(p[1]));m.appendChild(li);});
+$('editar').href='/editar/'+JOB+'/'+n;$('baixar').href='/clipe/'+JOB+'/'+n;$('baixar').setAttribute('download','');}
+if(d.candidatos.length){sel(d.candidatos.slice().sort((a,b)=>b.nota-a.nota)[0].n);}else{$('msg').textContent='Nenhum clipe disponível nesta tarefa.';}
+})();'''.replace("__JOB__", job_id)
+    return _pagina_simples("", "Análise da live", corpo, script, _CSS_ANALISE)
+
+
 @app.route("/status/<job_id>")
 @limitar("status", 90)
 def status(job_id):
@@ -7890,13 +8950,30 @@ def status(job_id):
             erros_drive = j.get("drive_errors") or []
             if erros_drive:
                 diagnostico += "\nAvisos de envio: " + " | ".join(erros_drive[-3:])
+        estado_atual = j["estado"]
+        progresso = 100 if estado_atual == "fim" else 0 if estado_atual == "erro" else 6
+        etapa = {"fila": 5, "iniciando": 8, "abrindo": 15, "analisando": 35, "gravando": 20, "convertendo": 72}.get(estado_atual, 8)
+        if estado_atual == "gravando":
+            total_s = max(60, float(j.get("minutos_total") or 1) * 60)
+            decorrido = max(0, time.time() - float(j.get("inicio_ts") or time.time()))
+            etapa = min(68, 20 + (decorrido / total_s) * 48)
+        elif estado_atual == "convertendo":
+            m = re.search(r"(\d+) de (\d+)", str(j.get("msg") or ""))
+            if m and int(m.group(2)) > 0:
+                etapa = min(96, 72 + (int(m.group(1)) / int(m.group(2))) * 24)
+        enviados = int(j.get("drive_uploads") or 0)
+        drive_pendentes = max(0, int(j.get("clipes") or 0) - enviados) if j.get("user_id") else 0
         return jsonify({
-            "estado": j["estado"],
+            "estado": estado_atual,
+            "progresso": round(progresso if estado_atual in ("fim", "erro") else etapa),
+            "drive_ativo": bool(j.get("user_id")),
+            "drive_pendentes": drive_pendentes,
             "msg": j["msg"],
             "clipes": j["clipes"],
             "diag": diagnostico,
             "info": j.get("info", []),
             "restantes": max(0, len(j.get("picos", [])) - j.get("usados", 0)),
+            "analise": bool(j.get("picos") and j.get("dur_s")),
             "drive_enviados": int(j.get("drive_uploads") or 0),
             "drive_erros": list(j.get("drive_errors") or [])[-3:],
         })
@@ -8003,6 +9080,7 @@ def baixar_zip(job_id):
 limpar_antigos()
 threading.Thread(target=_loop_limpeza, daemon=True).start()
 threading.Thread(target=_loop_vigia_previews, daemon=True).start()
+threading.Thread(target=_loop_stats_canais, daemon=True).start()
 
 
 if __name__ == "__main__":
