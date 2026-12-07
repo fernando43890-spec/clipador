@@ -60,7 +60,7 @@ from urllib.error import HTTPError
 from urllib.parse import quote, urljoin, urlparse
 from urllib.request import HTTPRedirectHandler, Request, build_opener, urlopen
 
-from flask import Flask, Response, g, jsonify, redirect, request, send_file, session
+from flask import Flask, Response, g, has_request_context, jsonify, redirect, request, send_file, session
 
 try:
     from curl_cffi import requests as curl_requests  # passa melhor na Cloudflare
@@ -194,6 +194,7 @@ app.config.update(
     SESSION_COOKIE_SAMESITE="Lax",
     PERMANENT_SESSION_LIFETIME=60 * 60 * 24 * 14,
 )
+app.config.update(DEBUG=False, TESTING=False, PROPAGATE_EXCEPTIONS=False)
 app.config["MAX_CONTENT_LENGTH"] = 16 * 1024   # os pedidos são JSONs minúsculos; recusa o resto (HTTP 413)
 
 # Logo "Clipes das Lives" (JPEG 384x384) embutida em base64: o app continua sendo um arquivo único.
@@ -3098,6 +3099,12 @@ function aplicarDados(k, d) {
 function iniciarPlayer(k, manual) {
   if (k.offline) { return; }
   if (manual) { k.manual = true; }
+  if (manual && canalFixado !== k.c.canal && ultimaLista.length) {   // clicou numa live de baixo: ela sobe para o destaque
+    canalFixado = k.c.canal;
+    montarLives(ultimaLista);
+    const alvo = $('lives-destaque');
+    if (alvo && alvo.scrollIntoView) { alvo.scrollIntoView({behavior: 'smooth', block: 'nearest'}); }
+  }
   if (k.player) { return; }
   const f = criarPlayer(k.c);
   k.media.replaceChildren(f);
@@ -3118,6 +3125,18 @@ function colocar(cont, nos) {
   while (cont.children.length > nos.length) { cont.removeChild(cont.lastChild); }
 }
 
+let canalFixado = '';   // live que a pessoa escolheu para ocupar o destaque
+let ultimaLista = [];
+function ordenarComFixado(lista) {
+  // a live escolhida troca de lugar com a que estava no topo (a do topo ocupa o lugar dela)
+  const i = lista.findIndex(function (d) { return d.canal === canalFixado && !d.offline; });
+  if (i === -1) { canalFixado = ''; return lista; }
+  if (i === 0) { return lista; }
+  const o = lista.slice();
+  const t = o[0]; o[0] = o[i]; o[i] = t;
+  return o;
+}
+
 let mostrarTodasLives = false;
 const btnMaisLives = $('btn-mais-lives');
 if (btnMaisLives) {
@@ -3131,7 +3150,9 @@ if (btnMaisLives) {
 
 function montarLives(lista) {
   // lista: [{canal, nome, viewers, offline, titulo, thumb, avatar}] online primeiro (maior público), offline depois
+  ultimaLista = lista;
   const temPublico = lista.length > 0 && !lista[0].offline && lista[0].viewers !== null && lista[0].viewers !== undefined;
+  lista = ordenarComFixado(lista);
   const destaque = [];
   const outras = [];
   const vistos = {};
@@ -4398,14 +4419,34 @@ def iniciar_thread(job_id, alvo, *args):
     threading.Thread(target=rodar_job, args=(job_id, alvo) + args, daemon=True).start()
 
 
+def _dono_confere(dono):
+    """Job de uma conta só é acessível por essa conta (job sem conta continua valendo pelo link secreto)."""
+    if not dono or not has_request_context():
+        return True
+    u = _auth_usuario_atual()
+    return bool(u) and str(u["id"]) == str(dono)
+
+
+def _dono_do_job(job_id):
+    with JOBS_LOCK:
+        return (JOBS.get(job_id) or {}).get("user_id")
+
+
 def dados_do_job(job_id):
     """(pasta, clipes prontos) e renova a validade dos arquivos."""
     with JOBS_LOCK:
         j = JOBS.get(job_id)
         if not j:
             return "", 0
-        j["atualizado"] = time.time()
-        return j.get("pasta") or "", int(j.get("clipes") or 0)
+        dono = j.get("user_id")
+        pasta, prontos = j.get("pasta") or "", int(j.get("clipes") or 0)
+    if not _dono_confere(dono):
+        return "", 0
+    with JOBS_LOCK:
+        j2 = JOBS.get(job_id)
+        if j2:
+            j2["atualizado"] = time.time()
+    return pasta, prontos
 
 
 # ============================== LIMPEZA ==============================
@@ -6137,7 +6178,7 @@ h1{font-family:'Bricolage Grotesque',Figtree,system-ui,sans-serif;font-size:1.5r
 <div class="marca"><strong>CLIPADOR</strong><span>Powered by Kick</span></div>
 <section id="painel-form"><h1 id="titulo">Entre na sua conta</h1><p class="sub">Acesse sua conta ou crie uma gratuitamente para usar o Clipador.</p>
 <div class="tabs"><button type="button" id="tab-login" class="ativo">Entrar</button><button type="button" id="tab-cadastro">Criar conta</button></div>
-<form id="form-auth"><label for="email">E-mail</label><input id="email" type="email" autocomplete="email" required maxlength="254" placeholder="voce@exemplo.com"><label for="senha">Senha</label><input id="senha" type="password" autocomplete="current-password" required minlength="6" maxlength="128" placeholder="Sua senha"><button class="acao" id="enviar" type="submit">Entrar</button></form>
+<form id="form-auth"><label for="email">E-mail</label><input id="email" type="email" autocomplete="email" required maxlength="254" placeholder="voce@exemplo.com"><label for="senha">Senha</label><input id="senha" type="password" autocomplete="current-password" required minlength="8" maxlength="128" placeholder="Sua senha"><button class="acao" id="enviar" type="submit">Entrar</button></form>
 <div class="msg" id="mensagem" role="status" aria-live="polite"></div></section>
 <section class="conta-logada" id="painel-logado"><h1>Você está conectado!</h1><p id="email-logado"></p><button class="secundario" id="sair" type="button">Sair da conta</button></section>
 <a class="voltar" href="/">← Voltar ao Clipador</a></main>
@@ -6168,8 +6209,8 @@ def api_auth_signup():
     senha = str(dados.get("senha", ""))
     if not re.match(r"^[^\s@]+@[^\s@]+\.[^\s@]+$", email) or len(email) > 254:
         return jsonify({"erro": "Informe um e-mail válido."}), 400
-    if len(senha) < 6 or len(senha) > 128:
-        return jsonify({"erro": "A senha precisa ter entre 6 e 128 caracteres."}), 400
+    if len(senha) < 8 or len(senha) > 128:
+        return jsonify({"erro": "A senha precisa ter entre 8 e 128 caracteres."}), 400
     try:
         redir = quote(request.url_root.rstrip("/") + "/conta", safe="")
         resultado = _supabase_auth("signup", {"email": email, "password": senha}, "redirect_to=" + redir)
@@ -6186,10 +6227,11 @@ def api_auth_signup():
             session["clipador_sid"] = sid
             return jsonify({"mensagem": "Conta criada e login realizado.", "autenticado": True})
         return jsonify({"mensagem": "Cadastro iniciado! Confira seu e-mail para confirmar a conta. Depois volte à página de login."})
-    except RuntimeError as exc:
-        return jsonify({"erro": str(exc)}), 503
-    except ValueError as exc:
-        return jsonify({"erro": str(exc)}), 400
+    except RuntimeError:
+        log.error("Cadastro indisponível (configuração do Supabase)")
+        return jsonify({"erro": "O serviço de conta está indisponível no momento."}), 503
+    except ValueError:
+        return jsonify({"erro": "Não foi possível criar a conta com esses dados. Confira o e-mail e use uma senha mais forte."}), 400
     except Exception:
         log.exception("Falha no cadastro Supabase")
         return jsonify({"erro": "Não foi possível falar com o serviço de autenticação. Tente novamente."}), 502
@@ -6201,8 +6243,12 @@ def api_auth_login():
     dados = request.get_json(silent=True) or {}
     email = str(dados.get("email", "")).strip().lower()
     senha = str(dados.get("senha", ""))
-    if not email or not senha:
+    if not email or not senha or len(email) > 254 or len(senha) > 128:
         return jsonify({"erro": "Informe e-mail e senha."}), 400
+    espera_email = _segundos_de_espera(("login_email", hashlib.sha256(email.encode("utf-8")).hexdigest()[:24]), 10, 900)
+    if espera_email:
+        _abuso_registrar(ip_cliente())
+        return jsonify({"erro": "Muitas tentativas para essa conta. Tente de novo em %d min." % ((espera_email + 59) // 60)}), 429
     try:
         resultado = _supabase_auth("token", {"email": email, "password": senha}, "grant_type=password")
         usuario = resultado.get("user") or {}
@@ -6219,10 +6265,11 @@ def api_auth_login():
         session.permanent = True
         session["clipador_sid"] = sid
         return jsonify({"autenticado": True, "email": usuario.get("email", email)})
-    except RuntimeError as exc:
-        return jsonify({"erro": str(exc)}), 503
-    except ValueError as exc:
-        return jsonify({"erro": str(exc)}), 401
+    except RuntimeError:
+        log.error("Autenticação indisponível (configuração do Supabase)")
+        return jsonify({"erro": "O serviço de conta está indisponível no momento."}), 503
+    except ValueError:
+        return jsonify({"erro": "E-mail ou senha incorretos."}), 401
     except Exception:
         log.exception("Falha no login Supabase")
         return jsonify({"erro": "Não foi possível falar com o serviço de autenticação. Tente novamente."}), 502
@@ -6701,7 +6748,7 @@ def api_google_drive_delete(file_id):
         return jsonify({"ok": True, "mensagem": "Clipe excluído do Google Drive."})
     except Exception as exc:
         log.exception("Falha ao excluir clipe do Google Drive")
-        return jsonify({"erro": str(exc)[:220] or "Não foi possível excluir o clipe."}), 502
+        return jsonify({"erro": "Não foi possível excluir o clipe."}), 502
 
 
 @app.route("/api/google/drive/files")
@@ -7371,7 +7418,7 @@ def api_tiktok_hls_iniciar():
             pass
         shutil.rmtree(diretorio, ignore_errors=True)
         VAGAS_PREVIEW_TIKTOK.release()
-        return jsonify({"erro": str(exc)[:240] or "Não consegui preparar a transmissão."}), 502
+        return jsonify({"erro": "Não consegui preparar a transmissão."}), 502
 
 
 @app.route("/api/tiktok/hls/<token>/index.m3u8")
@@ -7823,6 +7870,8 @@ def mais_clipes(job_id):
         stat_inc("recusados")
         return jsonify({"erro": "O site atingiu o limite de uso de hoje. Volte amanhã."}), 429
     cheio = disco_cheio()   # fora do lock
+    if not _dono_confere(_dono_do_job(job_id)):
+        return jsonify({"erro": "Esse job não tem lista de picos. Rode os melhores momentos antes."}), 404
 
     with JOBS_LOCK:
         j = JOBS.get(job_id)
@@ -7896,6 +7945,12 @@ def api_vod_teste():
             msgs = ((d or {}).get("data") or {}).get("messages") or []
             info["chat"] = {"ok": bool(msgs), "mensagens_na_pagina": len(msgs), "erro": e3}
     return jsonify(info)
+
+
+if ADMIN_SENHA and len(ADMIN_SENHA) < 12:
+    log.warning("CLIPADOR_ADMIN_SENHA tem menos de 12 caracteres: use uma senha longa.")
+if TESTE_ATIVO:
+    log.warning("CLIPADOR_TESTE=1 está LIGADO: desligue em produção.")
 
 
 # ============================== PAINEL, HISTÓRICO E BIBLIOTECA ==============================
@@ -8836,7 +8891,7 @@ carregarUsuarios();ciclo();setInterval(function(){if(!document.hidden)ciclo();},
 @limitar("analise", 30)
 def api_analise(job_id):
     """Dados reais da análise: chat por minuto, picos escolhidos e força de cada um frente à live."""
-    if not RE_JOB_ID.match(job_id):
+    if not RE_JOB_ID.match(job_id) or not _dono_confere(_dono_do_job(job_id)):
         return jsonify({"erro": "Não encontrada."}), 404
     with JOBS_LOCK:
         j = JOBS.get(job_id)
@@ -8937,6 +8992,8 @@ if(d.candidatos.length){sel(d.candidatos.slice().sort((a,b)=>b.nota-a.nota)[0].n
 @app.route("/status/<job_id>")
 @limitar("status", 90)
 def status(job_id):
+    if not _dono_confere(_dono_do_job(job_id)):
+        return jsonify({"estado": "erro", "msg": "Tarefa não encontrada (pode ter expirado).", "clipes": 0, "diag": ""})
     with JOBS_LOCK:
         j = JOBS.get(job_id)
         if not j:
